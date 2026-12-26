@@ -1,16 +1,70 @@
 # opscenter
 
-面向运维团队的资产与告警管理平台，计划支持整机迁移和可选的 AI 告警分析。
+运维中心的首个可运行框架。首页展示 Vue 页面、FastAPI 接口和 PostgreSQL 的连接状态，可手动重新检查。资产、告警处理、账号权限和模型调用仍处于规划阶段。
 
-## 当前进度
+## 本地启动
 
-项目处于设计阶段，尚无可运行的前后端或部署脚本。
+在包含 `compose.yaml` 的仓库根目录执行。需要已启动的 Docker 引擎、Compose v2 和 OpenSSL，首次构建需联网下载镜像和依赖。
 
-- [运维中心规划](./运维中心规划.md) 记录首版范围、告警处理流程、部署迁移和验收方式。
-- [AI 告警分析接口](./ai-ops.openapi.json) 定义只读分析请求、响应示例和异常状态。
+```sh
+sh scripts/init-env.sh
+docker compose up -d --build --wait
+docker compose ps
+```
 
-计划采用 Vue 3、Python FastAPI、PostgreSQL 和 Docker Compose。首个开发目标是用示例数据串起工作台、资源详情和告警处理流程。
+打开 [服务状态](http://127.0.0.1:8080/) 或 [接口文档](http://127.0.0.1:8080/api/docs)。默认只向本机开放 Web 端口，后端和数据库运行在 Compose 内部网络。需要换端口时修改 `.env` 中的 `WEB_PORT`，再运行 `docker compose up -d`。
 
-## 迁移与配置
+初始化脚本仅在缺少 `.env` 时生成随机数据库密码。已存在的文件会保留。PostgreSQL 首次初始化后，单独修改 `.env` 不会更新数据库中的密码。
 
-仓库用于保存源码、文档和配置模板。运行数据、备份、私钥和实际环境配置单独保管。换机时还需恢复业务数据并配置密钥，具体步骤见规划中的“部署与迁移”。
+```sh
+docker compose logs --tail=80 api db
+docker compose down
+```
+
+停止服务后，数据库仍保存在命名卷 `pgdata` 中。换机时单独迁移数据库和密钥。Git 仓库只包含源码、配置模板和文档。
+
+## 目录
+
+| 路径 | 用途 |
+| --- | --- |
+| `backend/app/main.py` | FastAPI 应用入口 |
+| `backend/app/api/v1/` | 服务检查与 AI 接口路由 |
+| `backend/app/db/` | PostgreSQL 连接检查 |
+| `backend/app/core/`、`models/`、`schemas/` | 预留配置、数据模型与请求响应定义 |
+| `backend/app/services/`、`tasks/`、`ai/` | 预留业务逻辑、异步任务和模型适配器 |
+| `backend/migrations/`、`backend/tests/` | 数据库迁移说明和接口测试 |
+| `frontend/src/` | Vue 页面、组件和 API 客户端 |
+| `deploy/nginx/` | 静态页面服务及 API 反向代理 |
+| `scripts/` | 本地配置初始化 |
+| `docs/` | [运维中心规划](./docs/运维中心规划.md) 与 [AI 接口设计](./docs/ai-ops.openapi.json) |
+
+## 可用接口
+
+| 请求 | 行为 |
+| --- | --- |
+| `GET /api/v1/health` | 检查 API 进程，正常返回 200 |
+| `GET /api/v1/ready` | 在 PostgreSQL 执行 `SELECT 1`，数据库未配置或不可用时返回 503 |
+| `POST /api/v1/ai/analyze` | 预留接口，固定返回 503 和 `AI_DISABLED`，不会发送数据或执行操作 |
+
+## 分别开发前后端
+
+后端使用 Python 3.13。在仓库根目录执行以下命令。测试使用模拟数据库连接，无需启动 PostgreSQL。
+
+```sh
+cd backend
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m uvicorn app.main:app --reload
+```
+
+单独启动后端时，按需在进程环境中设置 `PGHOST`、`PGPORT`、`PGUSER`、`PGDATABASE` 和 `PGPASSWORD`。未配置数据库时，首页会显示数据库未就绪。
+
+前端使用 Node.js 24 和 npm。另开终端，在仓库根目录执行以下命令。Vite 将 `/api` 请求转发到本机 8000 端口。
+
+```sh
+cd frontend
+npm ci
+npm run build
+npm run dev
+```
