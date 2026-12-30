@@ -83,7 +83,7 @@ onMounted(reload)
     </div>
     <section class="panel profile">
       <span class="avatar">{{ user.username[0].toUpperCase() }}</span>
-      <div><h2>{{ user.username }}</h2><small>{{ roleName[user.role] }} · {{ isAdmin ? '可管理团队成员及查看操作记录' : '可查看服务状态和本地检查记录' }}</small></div>
+      <div><h2>{{ user.username }}</h2><small>{{ roleName[user.role] }} · {{ isAdmin ? '可维护资产、管理团队成员及查看操作记录' : '可查看资产、服务状态和本地检查记录' }}</small></div>
     </section>
     <section v-if="isAdmin" class="panel team">
       <div class="section-head">

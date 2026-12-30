@@ -1,38 +1,13 @@
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from psycopg import Connection
 
+from app.api.dependencies import Admin, DB, User
 from app.core.security import (
     COOKIE, DUMMY_HASH, current_user, digest, hasher, matches, require_write_header,
     revoke, sign_in,
 )
-from app.db.connection import transaction
 from app.schemas.accounts import Credentials, Setup, ChangePassword, ChangeAccess, NewAccount
 
 router = APIRouter(tags=["账号与权限"], dependencies=[Depends(require_write_header)])
-DB = Annotated[Connection, Depends(transaction, scope="function")]
-
-
-def require_user(request: Request, db: DB):
-    user = current_user(db, request)
-    if not user:
-        raise HTTPException(401, "请重新登录")
-    return user
-
-
-def require_admin(db: DB, request: Request):
-    # Serialize role changes before checking the actor, including concurrent admins.
-    if request.method != "GET":
-        db.execute("SELECT pg_advisory_xact_lock(6282049)")
-    user = require_user(request, db)
-    if user["role"] != "admin":
-        raise HTTPException(403, "仅管理员可以执行此操作")
-    return user
-
-
-Admin = Annotated[dict, Depends(require_admin)]
-User = Annotated[dict, Depends(require_user)]
 
 
 def audit(db, actor: int, target: int, action: str):

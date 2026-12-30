@@ -1,6 +1,10 @@
 <script setup lang="ts">
 defineProps<{ name: string; size?: number }>()
 const paths: Record<string, string> = {
+  folder: 'M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  upload: 'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',
+  pencil: 'm4 15 12-12 5 5-12 12-6 1ZM13 6l5 5',
   user: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1c0-7 16-7 16 0v1",
   key: "M5 10a6 6 0 1 1 9 5l-2 2H9v3H6v2H2v-5l5-5M16 7h.2",
   logout: "M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5",

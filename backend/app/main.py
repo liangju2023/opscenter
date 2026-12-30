@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI
 
-from app.api.v1 import accounts, ai, health
+from app.api.v1 import accounts, ai, assets, health
 
 app = FastAPI(
     title="OpsCenter",
@@ -16,11 +16,21 @@ app.include_router(health.router, prefix="/api/v1")
 app.include_router(ai.router, prefix="/api/v1")
 
 app.include_router(accounts.router, prefix="/api/v1")
+app.include_router(assets.router, prefix="/api/v1")
 
 
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request, exc):
-    # Validation errors must never echo passwords or setup codes.
+    # Only expose fixed hints, never echo submitted values or secrets.
+    if request.url.path.startswith("/api/v1/assets"):
+        hints = {
+            "ip": "请填写有效的 IPv4 或 IPv6 地址",
+            "name": "资产名称不能为空，最多 96 个字符",
+            "group_name": "分组名称限 1–48 个字符，不能使用“全部资产”",
+        }
+        for item in exc.errors():
+            if item["loc"] and item["loc"][-1] in hints:
+                return JSONResponse(status_code=422, content={"detail": hints[item["loc"][-1]]})
     return JSONResponse(status_code=422, content={"detail": "输入格式不正确，请检查各项内容"})
 
 
