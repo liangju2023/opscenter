@@ -1,0 +1,78 @@
+.gate {
+  position: relative; isolation: isolate; min-height: calc(100svh - 73px);
+  display: grid; place-items: center; padding: 38px 20px;
+  background: linear-gradient(180deg, var(--bg), var(--hero));
+  overflow: hidden;
+}
+.gate .landscape {
+  width: max(100%, 1740px); height: clamp(300px, 48vh, 540px);
+  bottom: 0; top: auto; right: 0;
+  mask-image: linear-gradient(transparent, black 38%);
+}
+.auth-form, .account-form { display: grid; gap: 17px; padding: 30px }
+.auth-form { width: min(100%, 460px); min-width: 0; border-radius: 20px; box-shadow: 0 12px 60px #4e281213, 0 5px 14px #42220f08 }
+.auth-title h1 { font-size: 25px }
+.auth-title p { margin-top: 6px; color: var(--muted); font-size: 13px }
+.auth-form .primary, .account-form .primary { margin-top: 4px; min-height: 44px; width: 100% }
+.field { display: grid; min-width: 0; gap: 7px; font-weight: 520; font-size: 14px }
+.field input, .field select, .input-shell {
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink); font: inherit;
+  font-weight: 400; height: 43px; border-radius: 9px; width: 100%; padding: 0 12px; min-width: 0;
+}
+.field input::placeholder { color: var(--muted); font-size: 13px }
+.field input:focus, .input-shell:focus-within { border-color: var(--hot); box-shadow: 0 0 0 3px #f973161c; outline: none }
+.field input:disabled { color: var(--muted); background: var(--subtle) }
+.input-shell { display: flex; align-items: center; padding: 0 5px 0 0 }
+.input-shell input, .input-shell input:focus { background: none; height: 40px; border: none; box-shadow: none }
+.input-shell .icon-btn { flex-shrink: 0; color: var(--muted) }
+.bootstrap-command { display: flex; justify-content: space-between; align-items: center; background: var(--subtle); padding: 4px 6px 4px 12px; border-radius: 8px }
+.bootstrap-command code { font-size: 12px; overflow-wrap: anywhere; user-select: all }
+.bootstrap-command button { color: var(--accent); flex: 0 0 auto }
+.form-error { color: var(--error) }
+.notice { color: var(--text); background: var(--pale); padding: 10px 14px; border-radius: 8px }
+.connecting { display: grid; justify-items: center; gap: 16px; padding: 15vh 0 }
+.avatar { width: 33px; height: 33px; display: grid; place-items: center; background: var(--pale); border-radius: 50%; color: var(--accent); font-weight: 650 }
+.account-menu { position: relative }
+.account-menu summary { display: flex; gap: 6px; align-items: center; cursor: pointer }
+.account-menu summary::-webkit-details-marker { display: none }
+.account-menu .panel { position: absolute; right: 0; top: 43px; padding: 6px; z-index: 5; width: 190px; box-shadow: 0 10px 30px #301b1114 }
+.account-menu strong { display: block; padding: 10px 12px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); margin-bottom: 5px }
+.account-menu :is(a,button) { padding: 10px 12px; border-radius: 8px; width: 100% }
+.account-menu :is(a,button):hover { color: var(--accent); background: var(--subtle) }
+.profile { padding: var(--inset); display: flex; align-items: center; gap: 16px; overflow-wrap: anywhere }
+.profile .avatar { width: 52px; height: 52px; font-size: 22px; flex-shrink: 0 }
+.account { padding-bottom: 36px }
+.account-form .service-top { justify-content: space-between }
+.team { margin-top: 24px; overflow: hidden }
+.team-tabs { display: flex; gap: 20px }
+.team-tabs button { font-weight: 600; font-size: 16px; color: var(--muted) }
+.team-tabs button[aria-pressed=true], .text-action { color: var(--accent) }
+.account-table { overflow-x: auto }
+.account-table tr { cursor: auto }
+.account-table td:last-child { color: var(--text) }
+@media(max-width: 930px) {
+  .tools { gap: 8px }
+  .tools .docs-link span, .tools .docs-link svg:nth-child(3) { display:none }
+  .tools .docs-link::after { margin-left: 4px }
+}
+@media(max-width: 800px) {
+  .bar:not(:has(nav)) { padding-bottom: 12px }
+  .gate { min-height: calc(100svh - 59px) }
+}
+@media(max-width: 560px) {
+  .gate { padding: 18px 14px 44px }
+  .gate .landscape { width: 880px; height: 210px }
+  .auth-form, .account-form { padding: 22px 18px; gap: 15px }
+  .auth-title h1 { font-size: 22px }
+  .bootstrap-command code { font-size: 11px }
+  .field input { font-size: 16px }
+  .field input::placeholder { font-size: 12px }
+  .team-tabs { gap: 12px }
+  .team-tabs button { font-size: 14px }
+  .team .primary { font-size: 12px; padding: 0 9px }
+  .account-table :is(td,th):last-child { display: table-cell }
+}
+@media(max-width: 370px) {
+  .account-menu summary svg { display:none }
+  .tools .docs-link::after { display: none }
+}

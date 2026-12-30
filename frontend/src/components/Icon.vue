@@ -1,0 +1,41 @@
+<script setup lang="ts">
+defineProps<{ name: string; size?: number }>()
+const paths: Record<string, string> = {
+  user: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1c0-7 16-7 16 0v1",
+  key: "M5 10a6 6 0 1 1 9 5l-2 2H9v3H6v2H2v-5l5-5M16 7h.2",
+  logout: "M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5",
+  plus: "M12 4v16M4 12h16",
+  copy: "M8 8h13v13H8zM16 5V3H3v13h2",
+  eye: "M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  hide: "m3 3 18 18M7 7q-3 2-5 5 6 9 14 6M10 5q6-1 12 7l-3 4",
+  grid: 'M3 4a1 1 0 0 1 1-1h5v7H3ZM14 3h6a1 1 0 0 1 1 1v5h-7ZM3 15h7v6H4a1 1 0 0 1-1-1ZM15 14h6v6a1 1 0 0 1-1 1h-5Z',
+  pulse: 'M2 12h5l3-9 4 18 3-9h5',
+  history: 'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
+  moon: 'M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+  external: 'M6 18 18 6M7 6h11v11',
+  right: 'm9 6 6 6-6 6',
+  left: 'm15 6-6 6 6 6',
+  down: 'm6 9 6 6 6-6',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  refresh: 'M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6',
+  monitor: 'M4 3.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15V5A1.5 1.5 0 0 1 4 3.5ZM12 17v3m-4 1h8',
+  server: 'M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm0 11h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Zm3-7.5h.5M7 17.5h.5',
+  database: 'M20 6c0 4.5-16 4.5-16 0s16-4.5 16 0Zm-16 0v12c0 4.5 16 4.5 16 0V6M4 12c0 4.5 16 4.5 16 0',
+  check: 'm5 12 4.5 4.5L19 7',
+  alert: 'M12 6v7m0 4v.2',
+  unknown: 'M8.5 9a3.5 3.5 0 1 1 5 3.2Q12 13 12 15m0 3v.2',
+  close: 'm6 6 12 12M6 18 18 6',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
+  layers: 'm2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+}
+</script>
+
+<template>
+  <svg :width="size || 18" :height="size || 18" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path :d="paths[name]" />
+  </svg>
+</template>
