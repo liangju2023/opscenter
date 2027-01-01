@@ -18,6 +18,7 @@ services:
     environment:
       PGHOST: db
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      SSH_MASTER_KEY: ${SSH_MASTER_KEY:-}
       PGDATABASE: ${POSTGRES_DB:-opscenter}
       PGUSER: ${POSTGRES_USER:-opscenter}
       PGPASSWORD: ${POSTGRES_PASSWORD:?缺少数据库密码}

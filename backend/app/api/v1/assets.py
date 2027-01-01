@@ -109,5 +109,11 @@ def update_asset(asset_id: int, data: EditAsset, db: DB, admin: Admin):
         """, {**data.model_dump(), "id": asset_id})
     except UniqueViolation:
         raise HTTPException(409, "该环境已有同名资产") from None
+    if str(old["ip"]) != data.ip or old["environment"] != data.environment or data.lifecycle == "已下线":
+        # Invalidate open sessions and in-flight tests even if the change is later reversed.
+        db.execute("""
+            UPDATE ssh_profiles SET revision=gen_random_uuid(), verified_at=NULL,
+                checked_at=NULL, last_result=NULL WHERE asset_id=%s
+        """, (asset_id,))
     record_change(db, asset_id, admin["id"], "修改" + "、".join(fields))
     return {"id": asset_id}

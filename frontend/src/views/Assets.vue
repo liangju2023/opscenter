@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request } from '../api/accounts'
 import { blank, environments, lifecycles, type Inventory, type AssetDetail } from '../api/assets'
 import Icon from '../components/Icon.vue'
+import AssetSsh from '../components/AssetSsh.vue'
 import AssetImport from '../components/AssetImport.vue'
 import '../assets.css'
 
@@ -19,7 +20,8 @@ const loading = ref(true)
 const notice = ref('')
 const error = ref('')
 const dialog = ref<HTMLDialogElement>()
-const titles = { create:'添加服务器', edit:'编辑资产', detail:'资产详情', group:'新建分组', import:'批量导入' }
+const terminalOpen = ref(false)
+const titles = { ssh:'SSH 连接管理', create:'添加服务器', edit:'编辑资产', detail:'资产详情', group:'新建分组', import:'批量导入' }
 const mode = ref<keyof typeof titles>('create')
 const record = ref<AssetDetail>()
 const draft = ref(blank('',''))
@@ -197,13 +199,15 @@ function time(value: string) {
     <p class="asset-footnote">资产状态由管理员维护，不代表服务器实时在线情况。</p>
   </main>
 
-  <dialog ref="dialog" :class="['asset-dialog',mode]" aria-labelledby="asset-title"
-    @cancel="busy && $event.preventDefault()" @close="detailTicket++;mode='create'">
+  <dialog ref="dialog" :class="['asset-dialog',mode,{ 'terminal-open':terminalOpen }]" aria-labelledby="asset-title"
+    @cancel="(busy || terminalOpen) && $event.preventDefault()" @close="detailTicket++;terminalOpen=false;mode='create'">
     <div class="section-head">
       <h2 id="asset-title">{{ titles[mode] }}</h2>
       <button class="icon-btn" :disabled="busy" aria-label="关闭" @click="close"><Icon name="close"/></button>
     </div>
     <AssetImport v-if="mode==='import'" @busy="value=>busy=value" @close="close" @done="n=>finish('成功导入 '+n+' 台服务器')"/>
+    <AssetSsh v-else-if="mode==='ssh' && record && admin" :asset="record"
+      @back="inspect(record.id)" @terminal="value=>terminalOpen=value" @busy="value=>busy=value"/>
     <section class="asset-detail" v-else-if="mode==='detail'">
       <template v-if="record">
         <div class="detail-profile">
@@ -211,6 +215,9 @@ function time(value: string) {
           <div><h2>{{ record.name }}</h2><small>{{ record.ip }}</small></div>
           <button v-if="admin" class="secondary" @click="open('edit')"><Icon name="pencil" :size="15"/>编辑</button>
         </div>
+        <button v-if="admin" class="ssh-entry" @click="open('ssh')">
+          <Icon name="terminal" :size="19"/>SSH 连接管理 <Icon name="right" :size="16"/>
+        </button>
         <dl>
           <dt>资产编号</dt><dd>#{{ record.id }}</dd>
           <dt>资产状态</dt><dd>{{ record.lifecycle }}</dd>

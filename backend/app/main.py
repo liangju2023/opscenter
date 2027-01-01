@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI
 
-from app.api.v1 import accounts, ai, assets, health
+from app.api.v1 import accounts, ai, assets, health, ssh
 
 app = FastAPI(
     title="OpsCenter",
@@ -17,6 +17,7 @@ app.include_router(ai.router, prefix="/api/v1")
 
 app.include_router(accounts.router, prefix="/api/v1")
 app.include_router(assets.router, prefix="/api/v1")
+app.include_router(ssh.router, prefix="/api/v1")
 
 
 @app.exception_handler(RequestValidationError)
