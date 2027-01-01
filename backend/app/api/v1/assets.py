@@ -115,5 +115,9 @@ def update_asset(asset_id: int, data: EditAsset, db: DB, admin: Admin):
             UPDATE ssh_profiles SET revision=gen_random_uuid(), verified_at=NULL,
                 checked_at=NULL, last_result=NULL WHERE asset_id=%s
         """, (asset_id,))
+        revoked = db.execute("DELETE FROM metric_sources WHERE asset_id=%s RETURNING asset_id",
+                             (asset_id,)).fetchone()
+        if revoked:
+            record_change(db, asset_id, admin["id"], "撤销主机采集授权")
     record_change(db, asset_id, admin["id"], "修改" + "、".join(fields))
     return {"id": asset_id}

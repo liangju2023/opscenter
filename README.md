@@ -1,6 +1,6 @@
 # opscenter
 
-运维中心提供运行概览、资产中心、SSH 终端、服务监控、检查记录和账号管理，支持浅色与深色主题。告警处理和模型调用仍处于规划阶段。
+运维中心提供运行概览、资产中心、SSH 终端、主机监控、服务监控、检查记录和账号管理，支持浅色与深色主题。告警处理和模型调用仍处于规划阶段。
 
 ## 资产中心
 
@@ -45,6 +45,36 @@ docker compose up -d --build --wait
 **换机时单独保管并恢复原有 `SSH_MASTER_KEY`。** 先恢复原配置和数据库，再启动 API。丢失原主密钥会导致已有登录私钥无法解密，需轮换登录密钥并重新授权。勿将 .env、密钥或数据库备份提交到 Git。
 
 当前默认仅本机访问。如增加 HTTPS 反向代理，设置 `COOKIE_SECURE=1`，保留原始 Host（含非默认端口）和 Origin，并为 `/api/` 开启 WebSocket 升级。
+
+## 主机监控
+
+登录后打开[主机监控](http://127.0.0.1:8080/#hosts)，也可以从资产详情进入指定主机。页面支持最近 5 分钟、15 分钟和 1 小时。移动指针或按左右方向键，同步查看四张图的历史读数。所有登录成员均可查看。
+
+采集器直接在运行 Compose 的宿主机上执行。它使用独立的资产凭据，每 10 秒向本机回环地址上报一次，关闭浏览器仍会采集。无需 SSH、管理员密码或额外监听端口。超过 35 秒未收到数据时，页面会标为过期。主机休眠、网络计数器重置或网卡不可用可能导致数据间断。
+
+- CPU 展示两次采样间的整体使用率。内存使用率按总量减可用量计算。
+- 磁盘占用按卷总容量减可用空间计算，包含其他共享占用。macOS 优先读取数据卷 `/System/Volumes/Data`，其他系统读取根目录。
+- 网络速率按指定网卡的接收和发送字节差值计算。指标写入 PostgreSQL，查询当前绑定最近一小时的样本。每次上报会清理该资产一小时以前的样本，停采时旧样本可能仍保留在数据库中。
+
+### 接入本机
+
+先启动 Compose，在资产中心登记宿主机，确认资产编号。下面以资产 1、网卡 en0 为例。macOS 可以用 `route -n get default` 查看默认网卡。所有命令在项目根目录运行。
+
+```sh
+python3.13 -m venv collector/.venv
+collector/.venv/bin/python -m pip install -r collector/requirements.txt
+sh scripts/monitor.sh bind 1
+sh scripts/monitor.sh start 1 en0
+sh scripts/monitor.sh status 1
+```
+
+`start` 使用 macOS 当前用户的登录会话。退出系统或重启后需再次执行 `start`。用 `sh scripts/monitor.sh stop 1` 停止任务。状态变化记录在 `logs/collector-1.log`，201 表示上报成功。Linux 或前台调试可使用 `sh scripts/monitor.sh run 1 eth0`，请替换为实际网卡名。仅采样一次时使用 `once` 代替 `run`。同一资产只运行一个采集任务。
+
+### 凭据与迁移
+
+本机的 `secrets/collector-1.token` 只用于写入该资产指标。数据库仅保存令牌摘要。请单独保管凭据，不要提交 Git。执行 `sh scripts/monitor.sh revoke 1` 撤销绑定。修改资产 IP、环境或将其下线也会撤销绑定，应停止原任务并核对主机后再执行 `bind` 和 `start`。`bind` 默认复用本地已有令牌。需要更换令牌时，请先撤销授权并将旧令牌文件移出该路径。
+
+迁移平台时请先停采。若只是恢复同一台主机的服务，恢复原数据库和对应令牌后重建 Python 环境，再启动采集。若新宿主机是另一台设备，请将它登记为新资产并独立绑定，避免把新设备指标写进原主机的记录。当前脚本仅向同一台宿主机的 Compose 服务上报。
 
 ## 服务检查
 
@@ -105,7 +135,8 @@ docker compose down
 | `backend/migrations/`、`backend/tests/` | Alembic 迁移与接口测试 |
 | `frontend/src/` | Vue 页面、组件和 API 客户端 |
 | `deploy/nginx/` | 静态页面服务及 API 反向代理 |
-| `scripts/` | 本地配置初始化 |
+| `scripts/` | 本地配置初始化与采集任务管理 |
+| `collector/` | 宿主机资源采集器和测试 |
 | `docs/` | [运维中心规划](./docs/运维中心规划.md) 与 [AI 接口设计](./docs/ai-ops.openapi.json) |
 
 ## 可用接口
@@ -124,6 +155,8 @@ docker compose down
 | `POST /api/v1/assets`、`PUT /api/v1/assets/{id}` | 管理员添加或更新资产，更新时提交当前 version |
 | `POST /api/v1/assets/groups` | 管理员创建分组 |
 | `POST /api/v1/assets/import` | 管理员提交 CSV 文本 content，confirm 默认为 false，仅预览 |
+| `GET /api/v1/hosts` | 登录后查看主机和最近一小时的指标，可指定 asset_id |
+| `POST /api/v1/assets/{id}/metrics` | 绑定的采集器使用 Bearer 令牌上报指标 |
 | `POST /api/v1/ai/analyze` | 预留接口，固定返回 503 和 `AI_DISABLED`，不会发送数据或执行操作 |
 
 ## 分别开发前后端

@@ -215,9 +215,14 @@ function time(value: string) {
           <div><h2>{{ record.name }}</h2><small>{{ record.ip }}</small></div>
           <button v-if="admin" class="secondary" @click="open('edit')"><Icon name="pencil" :size="15"/>编辑</button>
         </div>
+        <div class="host-links">
+        <a class="ssh-entry" :href="'#hosts/'+record.id">
+          <Icon name="monitor" :size="19"/>主机监控 <Icon name="right" :size="16"/>
+        </a>
         <button v-if="admin" class="ssh-entry" @click="open('ssh')">
           <Icon name="terminal" :size="19"/>SSH 连接管理 <Icon name="right" :size="16"/>
         </button>
+        </div>
         <dl>
           <dt>资产编号</dt><dd>#{{ record.id }}</dd>
           <dt>资产状态</dt><dd>{{ record.lifecycle }}</dd>

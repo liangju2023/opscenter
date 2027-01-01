@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import Assets from './views/Assets.vue'
+import Hosts from './views/Hosts.vue'
 import Account from './views/Account.vue'
 import SignIn from './views/SignIn.vue'
 import { request, type Session, type User } from './api/accounts'
@@ -11,12 +12,14 @@ import { load, save } from './api/status'
 const items = [
   { id: 'overview', icon: 'grid', title: '运行概览' },
   { id: 'assets', icon: 'layers', title: '资产中心' },
+  { id: 'hosts', icon: 'monitor', title: '主机监控' },
   { id: 'services', icon: 'pulse', title: '服务监控' },
   { id: 'history', icon: 'history', title: '检查记录' },
 ]
 const hash = ref(location.hash.slice(1))
+const hostId = computed(() => Number(hash.value.match(/^hosts\/([1-9]\d*)$/)?.[1]) || undefined)
 const active = computed(() => hash.value === 'account' ? { id:'account', title:'账号与权限' } :
-  items.find(item => item.id === hash.value) ?? items[0])
+  items.find(item => item.id === (hostId.value ? 'hosts' : hash.value)) ?? items[0])
 const session = ref<Session>()
 const message = ref('')
 const unavailable = ref(false)
@@ -132,6 +135,7 @@ onUnmounted(() => {
     <p v-if="message || unavailable" class="wrap notice" role="status">{{ message || '暂时无法确认登录状态，请检查服务连接。' }}</p>
     <Account v-if="active.id==='account'" :key="user.id + user.role" :user="user" @signed-out="signedOut"/>
     <Assets v-else-if="active.id==='assets'" :key="user.id + user.role" :admin="user.role==='admin'"/>
+    <Hosts v-else-if="active.id==='hosts'" :key="user.id + ':' + hostId" :asset-id="hostId" :admin="user.role==='admin'"/>
     <ServiceStatus v-else :key="user.id" :user-id="user.id" :page="active.id"/>
   </template>
   <SignIn v-else-if="session" :setup="session.setup" :message="message" @signed-in="signedIn"/>
