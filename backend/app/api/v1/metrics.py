@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.dependencies import DB, User
 from app.core.security import digest
+from app.services.alerts import evaluate
 
 router = APIRouter(tags=["主机监控"])
 Reporter = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
@@ -58,6 +59,8 @@ def report(asset_id: int, data: Sample, db: DB, auth: Reporter):
     """, {**data.model_dump(), "id": asset_id})
     db.execute("DELETE FROM host_metrics WHERE asset_id=%s AND sampled_at < now()-interval '1 hour'",
                (asset_id,))
+    if source["lifecycle"] == "使用中":
+        evaluate(db, asset_id)
     return {"ok": True}
 
 

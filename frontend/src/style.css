@@ -268,3 +268,18 @@ article a { margin: 24px 0 0 auto }
   nav { justify-content:space-between; gap:2px }
   nav a { font-size:clamp(12px,3.35vw,14px); white-space:nowrap }
 }
+/* Keep the six destinations on one line at compact widths. */
+@media(min-width:801px) {
+  nav { gap:clamp(14px,2vw,30px); margin-left:clamp(20px,3vw,42px) }
+  nav a { white-space:nowrap }
+}
+@media(min-width:801px) and (max-width:1050px) {
+  nav a svg { display:none }
+  nav a { font-size:14px }
+}
+@media(max-width:680px) {
+  nav a svg { display:none }
+  nav a { font-size:clamp(12px,3.2vw,14px); flex:none }
+  nav { justify-content:space-between; gap:6px; overflow-x:auto; scrollbar-width:none }
+  nav a[aria-current]::after { bottom:0 }
+}

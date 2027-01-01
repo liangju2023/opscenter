@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import Alerts from './views/Alerts.vue'
+import AlertNotice from './components/AlertNotice.vue'
 import Assets from './views/Assets.vue'
 import Hosts from './views/Hosts.vue'
 import Account from './views/Account.vue'
@@ -14,6 +16,7 @@ const items = [
   { id: 'assets', icon: 'layers', title: '资产中心' },
   { id: 'hosts', icon: 'monitor', title: '主机监控' },
   { id: 'services', icon: 'pulse', title: '服务监控' },
+  { id: 'alerts', icon: 'bell', title: '告警中心' },
   { id: 'history', icon: 'history', title: '检查记录' },
 ]
 const hash = ref(location.hash.slice(1))
@@ -133,7 +136,9 @@ onUnmounted(() => {
   </header>
   <template v-if="user">
     <p v-if="message || unavailable" class="wrap notice" role="status">{{ message || '暂时无法确认登录状态，请检查服务连接。' }}</p>
-    <Account v-if="active.id==='account'" :key="user.id + user.role" :user="user" @signed-out="signedOut"/>
+    <AlertNotice v-if="active.id!=='alerts'" :key="user.id"/>
+    <Alerts v-if="active.id==='alerts'" :key="user.id + user.role" :user="user"/>
+    <Account v-else-if="active.id==='account'" :key="user.id + user.role" :user="user" @signed-out="signedOut"/>
     <Assets v-else-if="active.id==='assets'" :key="user.id + user.role" :admin="user.role==='admin'"/>
     <Hosts v-else-if="active.id==='hosts'" :key="user.id + ':' + hostId" :asset-id="hostId" :admin="user.role==='admin'"/>
     <ServiceStatus v-else :key="user.id" :user-id="user.id" :page="active.id"/>

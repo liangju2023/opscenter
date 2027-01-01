@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import httpx
 from pydantic import ValidationError
@@ -59,10 +59,12 @@ class MonitorAuthTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("INSERT", call.args[0])
             self.assertNotIn("reporter", call.args[1])
 
-    async def test_accepted_sample_uses_asset_and_token_digest(self):
+    @patch("app.api.v1.metrics.evaluate")
+    async def test_accepted_sample_uses_asset_and_token_digest(self, evaluate):
         self.db.execute.return_value.fetchone.side_effect = [{"lifecycle": "使用中"}, {"asset_id": 1}]
         response = await self.client.post(self.path, json=SAMPLE, headers=self.header)
         self.assertEqual(response.status_code, 201)
+        evaluate.assert_called_once_with(self.db, 1)
         calls = self.db.execute.call_args_list
         self.assertEqual(calls[0].args[1], (1, digest("reporter")))
         self.assertEqual(calls[2].args[1], {**SAMPLE, "id": 1})

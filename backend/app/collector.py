@@ -5,6 +5,7 @@ import sys
 
 from app.core.security import digest
 from app.db.connection import connect
+from app.services.alerts import retire
 
 
 def main():
@@ -25,6 +26,7 @@ def main():
             raise SystemExit("资产不存在")
         if args.action == "revoke":
             db.execute("DELETE FROM metric_sources WHERE asset_id=%s", (args.asset_id,))
+            retire(db, args.asset_id, "已撤销采集凭据")
             print("已撤销采集授权", args.asset_id)
             return
         if asset["lifecycle"] == "已下线":

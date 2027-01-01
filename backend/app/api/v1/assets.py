@@ -3,6 +3,7 @@ from psycopg.errors import UniqueViolation
 
 from app.api.dependencies import Admin, DB, User
 from app.core.security import require_write_header
+from app.services.alerts import retire
 from app.schemas.assets import Asset, EditAsset, Environment, Group, ImportFile, Lifecycle
 from app.services.inventory import COLUMNS, add_asset, parse_csv, record_change
 
@@ -119,5 +120,8 @@ def update_asset(asset_id: int, data: EditAsset, db: DB, admin: Admin):
                              (asset_id,)).fetchone()
         if revoked:
             record_change(db, asset_id, admin["id"], "撤销主机采集授权")
+        retire(db, asset_id, "地址、环境变更或资产下线", admin["id"])
+    elif old["lifecycle"] != data.lifecycle and data.lifecycle == "维护中":
+        retire(db, asset_id, "资产进入维护状态", admin["id"])
     record_change(db, asset_id, admin["id"], "修改" + "、".join(fields))
     return {"id": asset_id}

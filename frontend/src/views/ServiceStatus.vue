@@ -35,7 +35,7 @@ watch(() => props.page, () => dialog.value?.close())
             <span class="seal" :class="{danger: current && !healthy}">
               <Icon :name="!current ? 'pulse' : healthy ? 'check' : 'alert'" :size="26"/>
             </span>
-            {{ !current ? '正在检查服务' : healthy ? '所有服务运行正常' : problems.length + ' 项服务需要关注' }}
+            {{ !current ? '正在检查服务' : healthy ? '平台服务运行正常' : problems.length + ' 项服务需要关注' }}
           </h1>
           <p v-if="current" class="summary">
             <span v-if="healthy">共 {{ services.length }} 项服务</span>
