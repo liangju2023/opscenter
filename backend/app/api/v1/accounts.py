@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from app.services.access import retire_account_grants
 from app.api.dependencies import Admin, DB, User
 from app.core.security import (
     COOKIE, DUMMY_HASH, current_user, digest, hasher, matches, require_write_header,
@@ -7,6 +8,7 @@ from app.core.security import (
 )
 from app.schemas.accounts import Credentials, Setup, ChangePassword, ChangeAccess, NewAccount
 
+ROLES = {"admin": "管理员", "viewer": "查看者", "operator": "运维员"}
 router = APIRouter(tags=["账号与权限"], dependencies=[Depends(require_write_header)])
 
 
@@ -53,12 +55,19 @@ def login(data: Credentials, db: DB, request: Request, response: Response):
                       (data.username,)).fetchone()
     valid = matches(user["password_hash"] if user else DUMMY_HASH, data.password.get_secret_value())
     if not user or not valid or not user["enabled"]:
-        raise HTTPException(401, "用户名或密码错误，或账号已停用")
+        # Return a 401 without rolling back the audit insert. Never store arbitrary login input.
+        db.execute("INSERT INTO auth_events(account_id,action) VALUES (%s,'登录失败')",
+                   (user["id"] if user else None,))
+        response.status_code = 401
+        return {"detail": "用户名或密码错误，或账号已停用"}
     return sign_in(db, request, response, user)
 
 
 @router.post("/auth/logout")
 def logout(db: DB, request: Request, response: Response):
+    user = current_user(db, request)
+    if user:
+        db.execute("INSERT INTO auth_events(account_id,action) VALUES (%s,'退出登录')", (user["id"],))
     revoke(db, request)
     response.delete_cookie(COOKIE, path="/api")
     return {"ok": True}
@@ -90,7 +99,7 @@ def list_accounts(db: DB, admin: Admin):
 @router.post("/accounts", status_code=201)
 def add_account(data: NewAccount, db: DB, admin: Admin):
     user = create(db, data, data.role)
-    audit(db, admin["id"], user["id"], "创建管理员" if data.role == "admin" else "创建查看者")
+    audit(db, admin["id"], user["id"], "创建" + ROLES[data.role])
     return user
 
 
@@ -104,8 +113,9 @@ def update_access(account_id: int, data: ChangeAccess, db: DB, admin: Admin):
     if not target:
         raise HTTPException(404, "账号不存在")
     db.execute("DELETE FROM sessions WHERE account_id=%s", (account_id,))
+    retire_account_grants(db, account_id, admin["id"])
     action = "启用" if data.enabled else "停用"
-    audit(db, admin["id"], account_id, action + ("管理员" if data.role == "admin" else "查看者"))
+    audit(db, admin["id"], account_id, action + ROLES[data.role])
     return target
 
 

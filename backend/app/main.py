@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI
 
-from app.api.v1 import accounts, ai, alerts, assets, health, metrics, ssh
+from app.api.v1 import accounts, ai, alerts, assets, health, metrics, security, ssh
 
 from app.services.alerts import lifespan
 
@@ -22,6 +22,7 @@ app.include_router(accounts.router, prefix="/api/v1")
 app.include_router(alerts.router, prefix="/api/v1")
 app.include_router(assets.router, prefix="/api/v1")
 app.include_router(metrics.router, prefix="/api/v1")
+app.include_router(security.router, prefix="/api/v1")
 app.include_router(ssh.router, prefix="/api/v1")
 
 

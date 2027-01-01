@@ -41,6 +41,7 @@ def revoke(db, request: Request):
 
 def sign_in(db, request: Request, response: Response, user: dict):
     revoke(db, request)
+    db.execute("INSERT INTO auth_events(account_id,action) VALUES (%s,'登录成功')", (user["id"],))
     token = secrets.token_urlsafe(32)
     db.execute("UPDATE accounts SET last_login=now() WHERE id=%s", (user["id"],))
     db.execute("""

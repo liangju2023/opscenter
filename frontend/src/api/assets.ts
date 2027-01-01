@@ -1,3 +1,5 @@
+import type { TerminalAccess } from './security'
+
 export const environments = ['生产','预发','测试','开发','其他'] as const
 export const lifecycles = ['使用中','维护中','已下线'] as const
 export type Entry = {
@@ -14,6 +16,7 @@ export type Entry = {
 export type AssetRow = Omit<Entry,'notes'> & { id: number }
 export type AssetDetail = Entry & {
   id: number
+  terminal?: TerminalAccess | null
   version: number
   created_at: string
   updated_at: string

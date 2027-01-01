@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.dependencies import Admin, DB
 from app.core.security import current_user, require_write_header
 from app.db.connection import connect
+from app.services.access import retire_asset_grants, terminal_for
 from app.services.inventory import record_change
 from app.services.ssh import check_target, connection, create_identity, failure, server_key
 
@@ -71,6 +72,7 @@ def save(asset_id: int, data: Settings, db: DB, admin: Admin):
             port=excluded.port, host_key=excluded.host_key, public_key=excluded.public_key,
             sealed_key=excluded.sealed_key, verified_at=NULL, checked_at=NULL,last_result=NULL
     """, (asset_id, uuid4(), asset["ip"], data.username, data.port, trusted, public, sealed))
+    retire_asset_grants(db, asset_id, admin["id"], "SSH 配置变更，撤销授权")
     action = "轮换 SSH 密钥" if old and data.rotate else "保存 SSH 配置"
     record_change(db, asset_id, admin["id"], action)
     return public_view(read_profile(db, asset_id))
@@ -81,16 +83,23 @@ def remove(asset_id: int, revision: UUID, db: DB, admin: Admin):
     if not db.execute("DELETE FROM ssh_profiles WHERE asset_id=%s AND revision=%s RETURNING asset_id",
                       (asset_id, revision)).fetchone():
         raise HTTPException(409, "SSH 配置已变化，请重新打开详情")
+    retire_asset_grants(db, asset_id, admin["id"], "移除 SSH 配置，撤销授权")
     record_change(db, asset_id, admin["id"], "移除 SSH 配置")
     return {"ok": True}
 
 
-def authorize(client, asset_id, revision, terminal=False):
+def authorize(client, asset_id, revision, terminal=False, grant_id=None):
     # Do not retain transactions or role locks during network I/O.
     with connect() as db:
         user = current_user(db, client)
-        if not user or user["role"] != "admin":
-            raise HTTPException(403 if user else 401, "需要有效的管理员会话")
+        if not user:
+            raise HTTPException(401, "登录会话已失效")
+        if user["role"] != "admin":
+            if user["role"] != "operator" or not terminal or not grant_id:
+                raise HTTPException(403, "无权访问此终端")
+            grant = terminal_for(db, user["id"], asset_id)
+            if not grant or grant["grant_id"] != grant_id or grant["revision"] != revision:
+                raise HTTPException(403, "终端授权已失效")
         row = read_profile(db, asset_id)
         if not row or row["revision"] != revision or row["ip"] != row["address"]:
             raise HTTPException(409, "资产地址或 SSH 配置已变化，请重新打开详情")
@@ -109,6 +118,8 @@ def save_check(asset_id, revision, actor, error):
         """, (error or "连接成功", error is None, asset_id, revision)).fetchone()
         if not result:
             raise HTTPException(409, "SSH 配置已变化，检查结果已丢弃")
+        if error:
+            retire_asset_grants(db, asset_id, actor, "SSH 验证失败，撤销授权")
         record_change(db, asset_id, actor, "SSH 测试失败" if error else "SSH 测试成功")
         return result
 
@@ -136,7 +147,7 @@ def same_origin(ws: WebSocket):
     return ws.headers.get("origin") == f"{scheme}://{ws.headers['host']}"
 
 
-async def relay(ws, process, asset_id, revision):
+async def relay(ws, process, asset_id, revision, grant_id):
     last_input = time.monotonic()
 
     async def input_stream():
@@ -166,7 +177,7 @@ async def relay(ws, process, asset_id, revision):
             await asyncio.sleep(5)
             if time.monotonic() - last_input >= 900:
                 raise HTTPException(408, "终端闲置 15 分钟，已断开")
-            await asyncio.to_thread(authorize, ws, asset_id, revision, True)
+            await asyncio.to_thread(authorize, ws, asset_id, revision, True, grant_id)
 
     tasks = [asyncio.create_task(fn()) for fn in (input_stream, output_stream, monitor)]
     try:
@@ -180,12 +191,12 @@ async def relay(ws, process, asset_id, revision):
 
 
 @router.websocket("/terminal")
-async def terminal(ws: WebSocket, asset_id: int, revision: UUID):
+async def terminal(ws: WebSocket, asset_id: int, revision: UUID, grant_id: int | None = None):
     if not same_origin(ws):
         await ws.close(code=1008)
         return
     try:
-        actor, profile = await asyncio.to_thread(authorize, ws, asset_id, revision, True)
+        actor, profile = await asyncio.to_thread(authorize, ws, asset_id, revision, True, grant_id)
     except (HTTPException, psycopg.Error):
         await ws.close(code=1008)
         return
@@ -194,15 +205,15 @@ async def terminal(ws: WebSocket, asset_id: int, revision: UUID):
     opened = False
     try:
         async with connection(profile) as client:
-            await asyncio.to_thread(authorize, ws, asset_id, revision, True)
+            await asyncio.to_thread(authorize, ws, asset_id, revision, True, grant_id)
             async with asyncio.timeout(10):
                 process = await client.create_process(term_type="xterm-256color", term_size=(100, 28),
                                                       stderr=asyncssh.STDOUT, errors="replace")
-            await asyncio.to_thread(authorize, ws, asset_id, revision, True)
+            await asyncio.to_thread(authorize, ws, asset_id, revision, True, grant_id)
             await asyncio.to_thread(audit, asset_id, actor, "打开 SSH 终端")
             opened = True
             await ws.send_json({"type": "ready"})
-            await relay(ws, process, asset_id, revision)
+            await relay(ws, process, asset_id, revision, grant_id)
     except WebSocketDisconnect:
         return
     except (asyncssh.Error, OSError, HTTPException) as exc:

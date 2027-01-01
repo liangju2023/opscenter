@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request } from '../api/accounts'
 import { blank, environments, lifecycles, type Inventory, type AssetDetail } from '../api/assets'
 import Icon from '../components/Icon.vue'
@@ -7,6 +7,7 @@ import AssetSsh from '../components/AssetSsh.vue'
 import AssetImport from '../components/AssetImport.vue'
 import '../assets.css'
 
+const WebTerminal = defineAsyncComponent(() => import('../components/WebTerminal.vue'))
 defineProps<{admin: boolean}>()
 const q = ref('')
 const group = ref('')
@@ -21,7 +22,7 @@ const notice = ref('')
 const error = ref('')
 const dialog = ref<HTMLDialogElement>()
 const terminalOpen = ref(false)
-const titles = { ssh:'SSH 连接管理', create:'添加服务器', edit:'编辑资产', detail:'资产详情', group:'新建分组', import:'批量导入' }
+const titles = { terminal:'临时终端', ssh:'SSH 连接管理', create:'添加服务器', edit:'编辑资产', detail:'资产详情', group:'新建分组', import:'批量导入' }
 const mode = ref<keyof typeof titles>('create')
 const record = ref<AssetDetail>()
 const draft = ref(blank('',''))
@@ -62,6 +63,7 @@ function reset() {
   q.value = group.value = env.value = state.value = ''
 }
 function open(action: typeof mode.value) {
+  terminalOpen.value = action==='terminal'
   issue.value = notice.value = ''
   mode.value = action
   if (action === 'create') draft.value = blank(group.value,env.value)
@@ -208,6 +210,10 @@ function time(value: string) {
     <AssetImport v-if="mode==='import'" @busy="value=>busy=value" @close="close" @done="n=>finish('成功导入 '+n+' 台服务器')"/>
     <AssetSsh v-else-if="mode==='ssh' && record && admin" :asset="record"
       @back="inspect(record.id)" @terminal="value=>terminalOpen=value" @busy="value=>busy=value"/>
+    <section v-else-if="mode==='terminal' && record?.terminal">
+      <WebTerminal :endpoint="'assets/'+record.id+'/ssh'" :revision="record.terminal.revision" :grant-id="record.terminal.grant_id"
+        :label="record.terminal.login_name+'@'+record.ip+' · 授权至 '+time(record.terminal.expires_at)" @leave="inspect(record.id)"/>
+    </section>
     <section class="asset-detail" v-else-if="mode==='detail'">
       <template v-if="record">
         <div class="detail-profile">
@@ -222,8 +228,15 @@ function time(value: string) {
         <button v-if="admin" class="ssh-entry" @click="open('ssh')">
           <Icon name="terminal" :size="19"/>SSH 连接管理 <Icon name="right" :size="16"/>
         </button>
+        <button v-else-if="record.terminal" class="ssh-entry" @click="open('terminal')">
+          <Icon name="terminal" :size="19"/>打开临时终端 <Icon name="right" :size="16"/>
+        </button>
         </div>
         <dl>
+          <template v-if="record.terminal">
+            <dt>远端用户</dt><dd>{{ record.terminal.login_name }}</dd>
+            <dt>授权到期</dt><dd>{{ time(record.terminal.expires_at) }}</dd>
+          </template>
           <dt>资产编号</dt><dd>#{{ record.id }}</dd>
           <dt>资产状态</dt><dd>{{ record.lifecycle }}</dd>
           <dt>资产分组</dt><dd>{{ record.group_name }}</dd>

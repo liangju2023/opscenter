@@ -19,12 +19,12 @@ class Setup(Credentials):
 
 
 class NewAccount(Credentials):
-    role: Literal["admin", "viewer"]
+    role: Literal["admin", "viewer", "operator"]
 
 
 class ChangeAccess(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: Literal["admin", "viewer"]
+    role: Literal["admin", "viewer", "operator"]
     enabled: bool = Field(strict=True)
 
 

@@ -4,6 +4,7 @@ from psycopg.errors import UniqueViolation
 from app.api.dependencies import Admin, DB, User
 from app.core.security import require_write_header
 from app.services.alerts import retire
+from app.services.access import retire_asset_grants, terminal_for
 from app.schemas.assets import Asset, EditAsset, Environment, Group, ImportFile, Lifecycle
 from app.services.inventory import COLUMNS, add_asset, parse_csv, record_change
 
@@ -82,6 +83,8 @@ def detail(asset_id: int, db: DB, user: User):
     if not row:
         raise HTTPException(404, "未找到资产")
     row["ip"] = row.pop("address")
+    if user["role"] == "operator":
+        row["terminal"] = terminal_for(db, user["id"], asset_id)
     row["events"] = db.execute("""
         SELECT e.id, e.action, e.created_at, a.username AS actor FROM asset_events e
         JOIN accounts a ON a.id=e.actor_id
@@ -110,6 +113,9 @@ def update_asset(asset_id: int, data: EditAsset, db: DB, admin: Admin):
         """, {**data.model_dump(), "id": asset_id})
     except UniqueViolation:
         raise HTTPException(409, "该环境已有同名资产") from None
+    if (old["group_name"] != data.group_name or old["environment"] != data.environment
+            or str(old["ip"]) != data.ip or data.lifecycle != "使用中"):
+        retire_asset_grants(db, asset_id, admin["id"], "资产变更，撤销授权")
     if str(old["ip"]) != data.ip or old["environment"] != data.environment or data.lifecycle == "已下线":
         # Invalidate open sessions and in-flight tests even if the change is later reversed.
         db.execute("""

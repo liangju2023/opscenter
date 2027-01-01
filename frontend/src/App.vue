@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import Security from './views/Security.vue'
+import type { Summary } from './api/security'
 import Alerts from './views/Alerts.vue'
 import AlertNotice from './components/AlertNotice.vue'
 import Assets from './views/Assets.vue'
@@ -21,13 +23,35 @@ const items = [
 ]
 const hash = ref(location.hash.slice(1))
 const hostId = computed(() => Number(hash.value.match(/^hosts\/([1-9]\d*)$/)?.[1]) || undefined)
-const active = computed(() => hash.value === 'account' ? { id:'account', title:'账号与权限' } :
+const active = computed(() => hash.value === 'security' && user.value?.role==='admin' ? {id:'security',title:'安全中心'} :
+  hash.value === 'account' ? { id:'account', title:'账号与权限' } :
   items.find(item => item.id === (hostId.value ? 'hosts' : hash.value)) ?? items[0])
 const session = ref<Session>()
 const message = ref('')
 const unavailable = ref(false)
 const menu = ref<HTMLDetailsElement>()
 const user = computed(() => session.value?.user)
+const security = ref<Summary>()
+const securityIssue = ref(false)
+let revision = 0
+async function checkSecurity() {
+  const id = ++revision
+  if (user.value?.role!=='admin' || document.hidden) return
+  try {
+    const totals = await request<Summary>('security/summary')
+    if (id===revision) {
+      security.value=totals
+      securityIssue.value=false
+    }
+  } catch {
+    if (id===revision) securityIssue.value=true
+  }
+}
+watch(()=>user.value?.role==='admin'?user.value.id:null,()=>{
+  security.value=undefined
+  securityIssue.value=false
+  checkSecurity()
+})
 let generation = 0
 let timer: number
 
@@ -68,6 +92,7 @@ async function logout() {
 }
 function visible() {
   if (!session.value || user.value || unavailable.value) sync()
+  checkSecurity()
 }
 const dark = ref(load('dark', false))
 function navigate() {
@@ -117,7 +142,12 @@ onUnmounted(() => {
         </a>
       </nav>
       <div class="tools">
-        <a v-if="user" class="docs-link" href="/api/docs" target="_blank" rel="noopener" aria-label="打开接口文档">
+        <a v-if="user?.role==='admin'" href="#security" class="security-link"
+          :aria-current="active.id==='security'?'page':undefined" aria-label="安全中心" title="安全中心">
+          <Icon name="shield" :size="19"/><span>安全中心</span>
+          <i v-if="security?.warnings.length || security?.expiring" aria-label="有待关注事项"></i>
+        </a>
+        <a v-if="user" class="docs-link" href="/api/docs" target="_blank" rel="noopener" aria-label="打开接口文档" title="接口文档">
           <Icon name="book"/><span>接口文档</span><Icon name="external" :size="14"/>
         </a>
         <button class="icon-btn" :aria-label="dark ? '切换到浅色' : '切换到深色'" @click="dark=!dark">
@@ -127,6 +157,7 @@ onUnmounted(() => {
           <summary aria-label="账号菜单"><span class="avatar">{{ user.username[0].toUpperCase() }}</span><Icon name="down" :size="14"/></summary>
           <div class="panel">
             <strong>{{ user.username }}</strong>
+            <a v-if="user.role==='admin'" href="#security" @click="menu!.open=false"><Icon name="shield" :size="16"/>安全中心</a>
             <a href="#account" @click="menu!.open=false"><Icon name="user" :size="16"/>账号与权限</a>
             <button @click="logout"><Icon name="logout" :size="16"/>退出登录</button>
           </div>
@@ -137,7 +168,12 @@ onUnmounted(() => {
   <template v-if="user">
     <p v-if="message || unavailable" class="wrap notice" role="status">{{ message || '暂时无法确认登录状态，请检查服务连接。' }}</p>
     <AlertNotice v-if="active.id!=='alerts'" :key="user.id"/>
-    <Alerts v-if="active.id==='alerts'" :key="user.id + user.role" :user="user"/>
+    <a v-if="user.role==='admin' && active.id!=='security' && security?.warnings.length" class="wrap risk-link" href="#security">
+      <Icon name="shield" :size="17"/>近 15 分钟出现多次登录失败，查看安全中心 <Icon name="right" :size="15"/>
+    </a>
+    <Security v-if="active.id==='security' && user.role==='admin'" :key="user.id" :summary="security"
+      :unavailable="securityIssue" @refresh="checkSecurity"/>
+    <Alerts v-else-if="active.id==='alerts'" :key="user.id + user.role" :user="user"/>
     <Account v-else-if="active.id==='account'" :key="user.id + user.role" :user="user" @signed-out="signedOut"/>
     <Assets v-else-if="active.id==='assets'" :key="user.id + user.role" :admin="user.role==='admin'"/>
     <Hosts v-else-if="active.id==='hosts'" :key="user.id + ':' + hostId" :asset-id="hostId" :admin="user.role==='admin'"/>

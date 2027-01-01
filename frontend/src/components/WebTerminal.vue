@@ -4,7 +4,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 
-const props = defineProps<{ endpoint:string; revision:string; label:string }>()
+const props = defineProps<{ endpoint:string; revision:string; label:string; grantId?:number }>()
 defineEmits<{leave:[]}>()
 const surface = ref<HTMLElement>()
 const state = ref<'waiting'|'connected'|'closed'>('waiting')
@@ -31,6 +31,7 @@ onMounted(() => {
   const url = new URL('/api/v1/'+props.endpoint+'/terminal',location.origin)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   url.searchParams.set('revision',props.revision)
+  if (props.grantId) url.searchParams.set('grant_id', String(props.grantId))
   socket = new WebSocket(url)
   function send(data: object) {
     if (state.value==='connected' && socket.readyState===WebSocket.OPEN) socket.send(JSON.stringify(data))
@@ -72,7 +73,7 @@ onBeforeUnmount(() => {
   </div>
   <div class="terminal-footer">
     <small>闲置 15 分钟自动断开。关闭窗口将结束会话。</small>
-    <button class="secondary" @click="$emit('leave')">{{ state==='closed'?'返回配置':'断开连接' }}</button>
+    <button class="secondary" @click="$emit('leave')">{{ state==='closed'?(grantId?'返回详情':'返回配置'):'断开连接' }}</button>
   </div>
 </template>
 

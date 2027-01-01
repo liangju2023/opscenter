@@ -83,7 +83,7 @@ onMounted(reload)
     </div>
     <section class="panel profile">
       <span class="avatar">{{ user.username[0].toUpperCase() }}</span>
-      <div><h2>{{ user.username }}</h2><small>{{ roleName[user.role] }} · {{ isAdmin ? '可维护资产、管理团队成员及查看操作记录' : '可查看资产、服务状态和本地检查记录' }}</small></div>
+      <div><h2>{{ user.username }}</h2><small>{{ roleName[user.role] }} · {{ isAdmin ? '可维护资产、管理团队成员及查看操作记录' : user.role==='operator' ? '可查看资产，在授权时段内使用指定主机终端' : '可查看资产、服务状态和本地检查记录' }}</small></div>
     </section>
     <section v-if="isAdmin" class="panel team">
       <div class="section-head">
@@ -131,11 +131,12 @@ onMounted(reload)
           <label class="field">用户名<input v-model.trim="name" required autocomplete="off" :pattern="usernamePattern"
             title="3–32 位，字母、数字或下划线开头，可含点和短横线" maxlength="32" :disabled="mode==='edit'" placeholder="3–32 位字母、数字、下划线等"/></label>
           <PasswordInput v-if="mode==='create'" v-model="password" label="初始密码"/>
-          <label class="field">角色<select v-model="role"><option value="viewer">查看者</option><option value="admin">管理员</option></select></label>
+          <label class="field">角色<select v-model="role"><option value="viewer">查看者</option><option value="operator">运维员</option><option value="admin">管理员</option></select></label>
+          <small v-if="role==='operator'">运维员默认只有查看权限。管理员可在安全中心为其临时授权单台主机终端。</small>
           <small v-if="role==='admin'">管理员可以创建账号、调整其他成员权限和查看操作记录。</small>
           <template v-if="mode==='edit'">
             <label class="field">账号状态<select v-model="enabled"><option :value="true">启用</option><option :value="false">停用</option></select></label>
-            <small>保存后，该成员的已有会话会立即失效。</small>
+            <small>保存后，该成员的已有会话和临时终端授权将失效。</small>
           </template>
         </template>
         <p class="form-error" role="alert" v-if="formError">{{ formError }}</p>
