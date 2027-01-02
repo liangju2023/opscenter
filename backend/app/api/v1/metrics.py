@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.api.dependencies import DB, User
 from app.core.security import digest
 from app.services.alerts import evaluate
+from app.services.inspection import inspect_host
 
 router = APIRouter(tags=["主机监控"])
 Reporter = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
@@ -87,3 +88,8 @@ def dashboard(db: DB, user: User, asset_id: int | None = Query(None, gt=0)):
         ORDER BY m.sampled_at
     """, (asset_id,)).fetchall()
     return {"hosts": hosts, "samples": samples, "now": db.execute("SELECT now() AS ts").fetchone()["ts"]}
+
+
+@router.get("/hosts/{asset_id}/inspection", summary="主机最近一小时巡检")
+def inspection(asset_id: int, db: DB, user: User):
+    return inspect_host(db, asset_id)

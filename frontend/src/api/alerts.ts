@@ -11,7 +11,12 @@ export type Incident = {
   recovered_at:string|null; closed_at:string|null; owner_id:number|null; owner:string|null
   state:Exclude<State,'all'>; version:number
 }
+export type Analysis = {
+  request_id:string; summary:string; model:string; version:number; last_hit:string
+  possible_causes:{reason:string; evidence:string[]}[]; suggested_checks:string[]; missing_information:string[]
+}
 export type Detail = Incident & {
+  facts:Record<string,string>; check:string; analysis_enabled:boolean
   events:{id:number; action:string; note:string; actor:string|null; created_at:string}[]
 }
 export type Listing = {

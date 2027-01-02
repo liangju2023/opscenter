@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { request, type User } from '../api/accounts'
 import { labels, states, stamp, reading, type Detail, type Listing, type Metric, type Rules, type State } from '../api/alerts'
+import AlertAnalysis from '../components/AlertAnalysis.vue'
 import Icon from '../components/Icon.vue'
 import '../alerts.css'
 
@@ -217,6 +218,7 @@ async function act(action:'claim'|'close'|'note') {
         </template>
         <dt>处理人</dt><dd>{{ detail.owner || '未认领' }}</dd>
       </dl>
+      <AlertAnalysis :key="detail.id" :detail="detail" :admin="admin"/>
       <template v-if="admin && !detail.closed_at">
         <label class="field notes">处理记录
           <textarea v-model="note" rows="2" maxlength="500" placeholder="填写排查过程或关闭说明，请勿包含密码和密钥"></textarea>

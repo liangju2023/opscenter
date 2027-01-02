@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { request } from '../api/accounts'
 import { clock, reading, type Dashboard, type Metric } from '../api/metrics'
 import Icon from '../components/Icon.vue'
+import HostInspection from '../components/HostInspection.vue'
 import MetricChart from '../components/MetricChart.vue'
 
 const props = defineProps<{ assetId?: number; admin: boolean }>()
@@ -76,6 +77,7 @@ onUnmounted(() => {
           </div>
           <small>{{ host.ip }} · {{ host.os || '系统未登记' }}</small>
         </div>
+        <HostInspection :key="host.id" :asset-id="host.id"/>
         <div class="last-report">
           <div>{{ host.last_seen?'上次上报 '+new Date(host.last_seen).toLocaleString('zh-CN',{hour12:false}):'暂无采集记录' }}</div>
           <small>每 10 秒刷新 · 最近 1 小时</small>
@@ -117,8 +119,8 @@ onUnmounted(() => {
 .windows button { padding:5px 13px; font-size:13px; border-radius:7px; color:var(--text) }
 .windows [aria-pressed=true] { background:var(--pale); color:var(--accent); font-weight:600 }
 .host-bar { gap:14px; padding:16px var(--inset); margin-bottom:24px }
-.identity { min-width:0; overflow-wrap:anywhere }
-.host-picker { gap:10px }
+.identity { flex:1; min-width:0; overflow-wrap:anywhere }
+.host-picker { gap:10px; flex-wrap:wrap }
 .host-picker .control { border:0; box-shadow:none; min-height:28px; min-width:0 }
 .host-picker select { font-size:17px; padding:0 25px 0 0; font-weight:630; min-height:28px; max-width:100%; text-overflow:ellipsis; color:var(--ink) }
 .host-picker svg { right:3px }

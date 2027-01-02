@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "运维中心 · AI 告警分析",
-    "version": "0.1.0",
-    "description": "预留接口，默认关闭。仅供有权限的用户请求只读分析。"
+    "version": "0.2.0",
+    "description": "默认关闭。启用后由已登录管理员显式发起只读分析。"
   },
   "paths": {
     "/api/v1/ai/analyze": {
@@ -12,7 +12,7 @@
         "summary": "分析一条告警，返回排查建议",
         "security": [
           {
-            "bearerAuth": []
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -23,7 +23,7 @@
                 "$ref": "#/components/schemas/AnalysisRequest"
               },
               "example": {
-                "alert_id": "alert-001"
+                "alert_id": 1
               }
             }
           }
@@ -37,21 +37,17 @@
                   "$ref": "#/components/schemas/AnalysisResult"
                 },
                 "example": {
-                  "request_id": "req-001",
-                  "summary": "测试主机根分区使用率达到 92%。",
-                  "possible_causes": [
-                    {
-                      "reason": "应用日志可能持续增长",
-                      "evidence": [
-                        "最近一小时日志目录增长了 3 GB。"
-                      ]
-                    }
-                  ],
+                  "request_id": "2f8e5ce2-8dce-4a98-8757-af8a8cc679e9",
+                  "model": "example-model",
+                  "version": 2,
+                  "last_hit": "2027-01-02T11:00:00Z",
+                  "summary": "根分区使用率达到 92%，缺少目录级数据。",
+                  "possible_causes": [],
                   "suggested_checks": [
-                    "核对日志轮转记录与目录大小变化。"
+                    "查看根分区剩余空间和目录增长情况。"
                   ],
                   "missing_information": [
-                    "日志保留策略"
+                    "目录大小变化"
                   ]
                 }
               }
@@ -126,16 +122,43 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "请求格式不正确"
+          },
+          "429": {
+            "description": "请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-OpsCenter",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
       }
     }
   },
   "components": {
     "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer"
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "opscenter_session"
       }
     },
     "schemas": {
@@ -147,8 +170,17 @@
         "additionalProperties": false,
         "properties": {
           "alert_id": {
-            "type": "string",
-            "minLength": 1
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "format": "int64"
+              },
+              {
+                "type": "string",
+                "pattern": "^(alert-)?[0-9]{1,19}$"
+              }
+            ]
           }
         }
       },
@@ -159,7 +191,10 @@
           "summary",
           "possible_causes",
           "suggested_checks",
-          "missing_information"
+          "missing_information",
+          "model",
+          "version",
+          "last_hit"
         ],
         "additionalProperties": false,
         "properties": {
@@ -209,6 +244,16 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "model": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "last_hit": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -232,6 +277,9 @@
           "message": {
             "type": "string",
             "minLength": 1
+          },
+          "detail": {
+            "type": "string"
           }
         }
       }

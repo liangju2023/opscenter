@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies import Admin, DB, User
+from app.ai.adapter import settings
+from app.services.inspection import CHECKS, alert_facts
 from app.core.security import require_write_header
 from app.services.alerts import current_rules, event
 
@@ -87,6 +89,9 @@ def read_detail(db, alert_id):
     row = db.execute("SELECT * FROM alert_overview WHERE id=%s", (alert_id,)).fetchone()
     if not row:
         raise HTTPException(404, "告警不存在")
+    row["facts"] = alert_facts(db, row)
+    row["check"] = CHECKS[row["metric"]]
+    row["analysis_enabled"] = settings() is not None
     row["events"] = db.execute("""
         SELECT e.id,e.created_at,e.action,e.note,u.username AS actor
         FROM alert_events e LEFT JOIN accounts u ON u.id=e.actor_id

@@ -17,6 +17,11 @@ services:
     build: ./backend
     environment:
       PGHOST: db
+      AI_ENABLED: ${AI_ENABLED:-0}
+      AI_ENDPOINT: ${AI_ENDPOINT:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_ALLOW_HTTP: ${AI_ALLOW_HTTP:-0}
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
       SSH_MASTER_KEY: ${SSH_MASTER_KEY:-}
       PGDATABASE: ${POSTGRES_DB:-opscenter}
