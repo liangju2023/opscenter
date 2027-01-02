@@ -10,7 +10,7 @@ from app.schemas.assets import Environment, GroupName
 from app.services.access import terminal_for
 
 router = APIRouter(prefix="/security", tags=["安全中心"], dependencies=[Depends(require_write_header)])
-Category = Literal["all", "login", "account", "ssh", "grant", "asset", "alert"]
+Category = Literal["all", "login", "account", "ssh", "grant", "asset", "alert", "release"]
 
 
 class Grant(BaseModel):

@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI
 
-from app.api.v1 import accounts, ai, alerts, assets, health, metrics, security, ssh
+from app.api.v1 import accounts, ai, alerts, assets, health, metrics, releases, security, ssh
 
 from app.services.alerts import lifespan
 
@@ -22,6 +22,7 @@ app.include_router(accounts.router, prefix="/api/v1")
 app.include_router(alerts.router, prefix="/api/v1")
 app.include_router(assets.router, prefix="/api/v1")
 app.include_router(metrics.router, prefix="/api/v1")
+app.include_router(releases.router, prefix="/api/v1")
 app.include_router(security.router, prefix="/api/v1")
 app.include_router(ssh.router, prefix="/api/v1")
 
@@ -29,6 +30,14 @@ app.include_router(ssh.router, prefix="/api/v1")
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request, exc):
     # Only expose fixed hints, never echo submitted values or secrets.
+    if request.url.path == "/api/v1/releases/apps":
+        hints = {
+            "slug": "应用标识须以小写字母开头，仅含小写字母、数字或短横线，共 2 到 40 位",
+            "repository": "请输入不含凭据、查询参数和片段的 HTTPS 仓库地址，需包含组织或用户及项目名",
+        }
+        for item in exc.errors():
+            if item["loc"] and item["loc"][-1] in hints:
+                return JSONResponse(status_code=422, content={"detail": hints[item["loc"][-1]]})
     if request.url.path.startswith("/api/v1/assets"):
         hints = {
             "ip": "请填写有效的 IPv4 或 IPv6 地址",

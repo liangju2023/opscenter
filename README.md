@@ -1,6 +1,6 @@
 # opscenter
 
-运维中心提供运行概览、资产中心、SSH 终端、主机监控、服务监控、告警中心、安全中心、检查记录和账号管理，支持浅色与深色主题。AI 分析接口已预留，默认关闭。
+运维中心提供运行概览、资产中心、SSH 终端、主机监控、服务监控、告警中心、发版中心、安全中心、检查记录和账号管理，支持浅色与深色主题。AI 分析接口已预留，默认关闭。
 
 ## 资产中心
 
@@ -106,6 +106,52 @@ sh scripts/monitor.sh status 1
 - 资产进入维护、下线、变更地址或环境，以及撤销采集凭据时，系统会关闭仍在触发的告警并记录停止监控的原因。已恢复待确认的记录仍可手动关闭。
 - 告警、处理记录和规则版本保存在 PostgreSQL，随数据库备份迁移。处理记录对有查看权限的成员可见，请勿填写密码、令牌或私钥。
 
+## 发版中心
+
+登录后打开[发版中心](http://127.0.0.1:8080/#releases)。所有成员可查看应用、版本、发版单和步骤日志。管理员负责登记、申请、审批和取消。开发、测试环境允许申请人自己审批，预发、生产环境需要另一名管理员审批，回滚遵循同样的规则。发版前会再次核查两人的权限。每个应用的每个环境同时只允许一张未完成的单据。
+
+首版支持同一台 macOS 或 Linux 宿主机上的单实例、无状态 Docker Compose 服务。切换容器会有短暂中断。每个环境使用独立项目名 `ocrel-应用标识-环境`，请预留独立的端口与项目名。宿主机使用 Python 3.9+ 和支持 `up --wait` 的 Docker Compose。执行器需要本机 Docker 权限，网页及 API 容器没有挂载 Docker 套接字。
+
+### 接入一个应用
+
+1. 在页面登记应用，例如标识 `order-api` 和不含账号、密码或令牌的 HTTPS Git 仓库地址。标识和仓库固定。平台不拉取代码，使用受信任构建流程生成的本地镜像。
+2. 在应用源码的干净工作区构建镜像。将下方地址换为登记的仓库。也可以由 CI 写入这两个 OCI 标签并事先将镜像拉取到部署主机。标签是构建方声明的信息，平台仅校对仓库、完整提交号和镜像 ID。
+
+```sh
+docker build --label org.opencontainers.image.source=https://example.com/team/order-api \
+  --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+  -t order-api:v1.0.0 .
+```
+
+3. 回到运维中心项目根目录，准备环境配置。文件名可选 `dev.yaml`、`test.yaml`、`stage.yaml` 或 `prod.yaml`。本机配置目录已被 Git 忽略。
+
+```sh
+mkdir -p deploy/targets/order-api
+cp -n deploy/releases/target.example.yaml deploy/targets/order-api/test.yaml
+```
+
+4. 编辑目标配置，保留唯一的 `app` 服务与镜像变量。按应用实际情况调整端口和容器内健康检查。模板要求镜像内有 wget，应用在 8080 端口提供 /health。仅使用可信配置，避免挂载 Docker 套接字或宿主机敏感目录。配置变更后，先处理完此环境的发版单，再重新绑定。
+
+```sh
+python3 scripts/release.py bind order-api test
+python3 scripts/release.py import order-api v1.0.0 order-api:v1.0.0
+```
+
+5. 页面刷新后选择环境、版本，填写说明并提交。审批通过后，在宿主机执行对应发版单。下面的 42 需要替换为页面上的实际编号。
+
+```sh
+python3 scripts/release.py deploy 42
+```
+
+如需连续处理所有已审批的发版单，单独在前台运行 `python3 scripts/release.py watch`，默认不开启。使用同一工作目录时仅允许一个执行器运行。请等当前部署完成后再退出。发版详情每 2 秒刷新进行中的操作，展示步骤和结果。安全中心可按“应用发版”查询审计记录。避免将凭据填入发布说明和审批意见。
+
+### 失败恢复与换机
+
+- 已登记的版本号和镜像 ID 不能覆盖。部署前会核对配置摘要、实际容器和镜像标签。执行器按镜像 ID 切换，不自动构建或拉取。保留历史镜像，确保回滚时可用。
+- 新容器需要通过 Compose 健康检查，最长等待 45 秒。首次发布失败时尝试清理本次失败容器。已有成功版本时尝试恢复上次镜像并重新检查。页面上的“回滚”会申请恢复上一次成功的镜像，继续使用当前绑定的配置。数据库、文件和外部状态需另行备份和恢复。
+- 如果状态为“待核查”或执行器意外中断，先确认没有其他执行器正在工作，再检查目标容器与配置。执行 `python3 scripts/release.py reconcile 42` 可据实际状态补记结果。该命令不启动或替换容器。无法确认结果时保持阻塞，需人工修复。
+- 换机前暂停发版并等待所有在途任务结束。除平台数据库和密钥外，单独迁移 `deploy/targets/`、各应用所需的环境文件和镜像，可通过 `docker image save` 与 `docker image load` 保持镜像 ID。先按原项目名、服务名和镜像 ID 恢复已部署的应用并核对健康状态，再按需重新绑定配置，最后启用执行器。若目标 CPU 架构不兼容，需提前准备对应镜像，并按新环境接入。
+
 ## 服务检查
 
 - **运行概览**检查首页、FastAPI 存活接口和 PostgreSQL 就绪接口。点击服务卡片可查看检查路径、HTTP 状态码和异常排查提示。无法联系后端时，数据库状态显示为未知。
@@ -158,14 +204,15 @@ docker compose down
 | 路径 | 用途 |
 | --- | --- |
 | `backend/app/main.py` | FastAPI 应用入口 |
-| `backend/app/api/v1/` | 账号、权限、资产、SSH、监控、告警、安全与 AI 接口路由 |
+| `backend/app/api/v1/` | 账号、权限、资产、SSH、监控、告警、发版、安全与 AI 接口路由 |
 | `backend/app/db/` | PostgreSQL 连接与事务管理 |
 | `backend/app/core/`、`models/`、`schemas/` | 会话安全、模型预留目录与请求校验 |
 | `backend/app/services/`、`tasks/`、`ai/` | 资产导入逻辑及预留的异步任务和模型适配器 |
 | `backend/migrations/`、`backend/tests/` | Alembic 迁移与接口测试 |
 | `frontend/src/` | Vue 页面、组件和 API 客户端 |
 | `deploy/nginx/` | 静态页面服务及 API 反向代理 |
-| `scripts/` | 本地配置初始化与采集任务管理 |
+| `deploy/releases/` | 发版目标 Compose 配置模板 |
+| `scripts/` | 本地配置初始化、采集任务管理与发版执行器 |
 | `collector/` | 宿主机资源采集器和测试 |
 | `docs/` | [运维中心规划](./docs/运维中心规划.md) 与 [AI 接口设计](./docs/ai-ops.openapi.json) |
 
@@ -196,6 +243,11 @@ docker compose down
 | `GET /api/v1/alerts/{id}` | 查看告警详情和操作时间线 |
 | `PUT /api/v1/alerts/rules` | 管理员提交当前 version 及新阈值 |
 | `POST /api/v1/alerts/{id}/actions` | 管理员提交 version、action（claim、note 或 close）和处理说明 note |
+| `GET /api/v1/releases` | 应用、部署环境、版本和发版记录，支持 app_id、environment 和 page |
+| `GET /api/v1/releases/{id}` | 申请、审批、版本信息与部署日志 |
+| `POST /api/v1/releases/apps` | 管理员登记应用与 Git 仓库 |
+| `POST /api/v1/releases` | 管理员申请发布或回滚 |
+| `POST /api/v1/releases/{id}/review` | 管理员批准、驳回或取消发版单 |
 | `POST /api/v1/ai/analyze` | 预留接口，固定返回 503 和 `AI_DISABLED`，不会发送数据或执行操作 |
 
 ## 分别开发前后端

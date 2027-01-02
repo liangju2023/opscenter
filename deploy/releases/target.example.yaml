@@ -1,0 +1,11 @@
+services:
+  app:
+    image: ${OPSCENTER_RELEASE_IMAGE:?由发版执行器提供镜像}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

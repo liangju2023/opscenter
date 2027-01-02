@@ -4,7 +4,7 @@ export type Summary = {
 }
 export const categories = {
   all:'全部类型',login:'登录与退出',account:'账号管理',asset:'资产变更',
-  ssh:'SSH 操作',grant:'终端授权',alert:'告警处理',
+  ssh:'SSH 操作',grant:'终端授权',alert:'告警处理',release:'应用发版',
 }
 export type SecurityEvents = {
   items:{

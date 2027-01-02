@@ -1,6 +1,8 @@
 <script setup lang="ts">
 defineProps<{ name: string; size?: number }>()
 const paths: Record<string, string> = {
+  package:'M3 7 12 2 21 7v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4',
+  branch:'M5 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm14 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4ZM5 21a2 2 0 1 1 0-4 2 2 0 0 1 0 4ZM5 7v10M19 7c0 8-14 3-14 10',
   shield: 'M12 2C9 4 6 5 3.5 5.5V11c0 5 3.5 8.5 8.5 11 5-2.5 8.5-6 8.5-11V5.5Q16 5 12 2Zm-4 10 2.5 2.5L16 9',
   bell: 'M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20q2 2 4 0M12 2v1',
   rules: 'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7Zm6 6h4v4h-4Zm-6 6h4v4H7Z',

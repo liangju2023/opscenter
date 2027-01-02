@@ -1,0 +1,83 @@
+.releases, .release-dialog { --tint:var(--accent); overflow-wrap:anywhere }
+.releases { padding-bottom:32px }
+.releases small, .release-dialog small { color:var(--muted); font-size:12px; display:block }
+.releases .notice, .release-dialog .notice { margin-bottom:16px }
+.release-start { padding:55px var(--inset) 38px; text-align:center; background:linear-gradient(180deg,var(--hero) -65%,var(--surface) 56%) }
+.intro-package { display:grid; place-items:center; width:76px; height:76px; margin:0 auto 20px; background:var(--pale); color:var(--accent); border-radius:24px }
+.release-start h2 { font-size:22px }
+.release-start p { color:var(--text); max-width:470px; margin:10px auto 0; line-height:1.8 }
+.release-start button { margin:20px auto 0; font-weight:600 }
+.release-steps, .release-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px }
+.release-steps { max-width:920px; margin:44px auto 0; border-top:1px solid var(--line); padding-top:30px; gap:24px 0 }
+.release-steps svg { margin:0 auto 10px; color:var(--accent) }
+.release-steps small { margin-top:5px }
+.release-steps div + div { border-left:1px solid var(--line) }
+.release-app, .env-title, .release-controls { display:flex; align-items:center; gap:10px; justify-content:space-between }
+.release-app { padding:18px var(--inset); gap:16px }
+.app-id { flex:1; min-width:0 }
+.app-id .control { border:0; box-shadow:none; max-width:100% }
+.app-id .control select { font-weight:650; font-size:18px; padding-left:0; min-width:0; color:var(--ink) }
+.app-id a, .app-counts { font-size:13px; color:var(--muted) }
+.app-id a { width:fit-content; max-width:100% }
+.app-id a:hover, .release-history button:hover, .release-controls button:hover { color:var(--accent) }
+.app-counts strong { color:var(--ink); font-size:16px }
+.app-counts span { margin:0 6px }
+.release-grid { margin:20px 0 }
+.release-env { padding:18px clamp(12px,1.6vw,22px); display:flex; flex-direction:column }
+.env-title h2 { font-size:15px }
+.env-title .badge svg { color:inherit; stroke-width:2 }
+.release-env > strong { display:block; margin:20px 0 3px; font-size:23px; letter-spacing:-.3px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.release-env small { margin-bottom:16px }
+.release-controls { border-top:1px solid var(--line); margin-top:auto; padding-top:13px; color:var(--text); font-size:13px }
+.release-controls .text-action { gap:4px; font-weight:550 }
+:is(.releases,.release-dialog) .badge:is(.succeeded,.running,.approved,.pending) { background:var(--pale); color:var(--accent) }
+:is(.releases,.release-dialog) .badge:is(.rejected,.blocked,.failed) { background:var(--danger-bg); color:var(--error) }
+.release-history { overflow:hidden }
+.release-history > p { text-align:center; padding:48px 0; color:var(--muted); border-top:1px solid var(--line) }
+.release-history td:is(:nth-child(2),:nth-child(5)) { max-width:16vw; text-overflow:ellipsis; overflow:hidden }
+.release-history td:nth-child(2) { font-weight:550; color:var(--ink) }
+.release-history td small { font:12px/1.6 ui-monospace,monospace }
+.release-dialog { width:min(570px,94vw); padding:var(--inset); max-height:90dvh; overscroll-behavior:contain }
+.release-dialog .section-head { margin-bottom:18px }
+.release-dialog form, .release-guide, .release-detail { display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
+.release-dialog form .primary { width:100%; min-height:42px }
+.release-dialog p { color:var(--text); font-size:13px; line-height:1.7 }
+.release-dialog .notice { margin-bottom:0 }
+.release-dialog [role=alert] { color:var(--error); margin-bottom:16px }
+.release-dialog pre, .release-dialog dl { padding:14px; border-radius:10px; margin:0; font-size:13px; color:var(--text); background:var(--subtle) }
+.release-dialog pre { font:12px/1.75 ui-monospace,Menlo,monospace; white-space:pre-wrap; user-select:all }
+.release-dialog dl { display:grid; grid-template-columns:60px 1fr; gap:8px; line-height:1.6 }
+.release-dialog dd { text-align:left }
+.release-dialog dt { color:var(--muted) }
+.release-dialog dd, .release-dialog li { white-space:pre-wrap }
+.release-dialog textarea { resize:vertical; font:inherit; font-weight:400; color:var(--ink); background:var(--surface); border-radius:9px; border:1px solid var(--line); min-height:80px; padding:10px }
+.release-guide p { margin:-6px 0 }
+.release-change { font-size:20px; font-weight:600 }
+.release-detail ol { list-style:none; padding:0; margin:0 0 0 6px; font-size:13px; line-height:1.7 }
+.release-detail li { position:relative; padding:0 0 14px 18px; border-left:1px solid var(--line) }
+.release-detail li:last-child { padding-bottom:0; border-color:transparent }
+.release-detail li::before { content:''; position:absolute; left:-5px; top:5px; width:9px; height:9px; border-radius:50%; background:var(--line) }
+.release-detail li:last-child::before { background:var(--hot) }
+.release-detail .actions { border-top:1px solid var(--line); padding-top:18px; flex-wrap:wrap }
+.release-detail .actions button:first-child { color:var(--muted); margin-right:auto }
+@media (max-width:930px) {
+  .release-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  .release-wide, .app-counts { display:none }
+  .release-history td:nth-child(2) { max-width:26vw }
+}
+@media (max-width:650px) {
+  .release-app { flex-wrap:wrap; gap:12px }
+  .release-app .tile { display:none }
+  .release-app .app-id { flex-basis:100% }
+  .app-counts { display:block; flex:1 }
+  .release-steps { grid-template-columns:1fr 1fr }
+  .release-steps div:nth-child(3) { border:0 }
+  .release-start { padding:32px var(--inset) }
+  .release-grid { margin:14px 0; gap:10px }
+  .release-env { padding:14px 11px }
+  .env-title { gap:4px; flex-wrap:wrap }
+  .env-title h2 { font-size:14px }
+  .release-env > strong { margin-top:12px; font-size:19px }
+  .release-controls { gap:4px; flex-wrap:wrap; font-size:12px }
+  .release-dialog dl { font-size:12px }
+}

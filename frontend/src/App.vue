@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import Security from './views/Security.vue'
 import type { Summary } from './api/security'
+import Releases from './views/Releases.vue'
 import Alerts from './views/Alerts.vue'
 import AlertNotice from './components/AlertNotice.vue'
 import Assets from './views/Assets.vue'
@@ -14,12 +15,13 @@ import Icon from './components/Icon.vue'
 import { load, save } from './api/status'
 
 const items = [
-  { id: 'overview', icon: 'grid', title: '运行概览' },
-  { id: 'assets', icon: 'layers', title: '资产中心' },
-  { id: 'hosts', icon: 'monitor', title: '主机监控' },
-  { id: 'services', icon: 'pulse', title: '服务监控' },
-  { id: 'alerts', icon: 'bell', title: '告警中心' },
-  { id: 'history', icon: 'history', title: '检查记录' },
+  { id: 'overview', icon: 'grid', title: '运行概览', short: '概览' },
+  { id: 'assets', icon: 'layers', title: '资产中心', short: '资产' },
+  { id: 'hosts', icon: 'monitor', title: '主机监控', short: '主机' },
+  { id: 'services', icon: 'pulse', title: '服务监控', short: '服务' },
+  { id: 'alerts', icon: 'bell', title: '告警中心', short: '告警' },
+  { id: 'releases', icon: 'package', title: '发版中心', short: '发版' },
+  { id: 'history', icon: 'history', title: '检查记录', short: '记录' },
 ]
 const hash = ref(location.hash.slice(1))
 const hostId = computed(() => Number(hash.value.match(/^hosts\/([1-9]\d*)$/)?.[1]) || undefined)
@@ -137,8 +139,8 @@ onUnmounted(() => {
         OpsCenter
       </a>
       <nav v-if="user" aria-label="主导航">
-        <a v-for="item in items" :key="item.id" :href="'#' + item.id" :aria-current="active.id === item.id ? 'page' : undefined">
-          <Icon :name="item.icon" :size="17"/>{{ item.title }}
+        <a v-for="item in items" :key="item.id" :href="'#' + item.id" :aria-label="item.title" :aria-current="active.id === item.id ? 'page' : undefined">
+          <Icon :name="item.icon" :size="17"/><span>{{ item.title }}</span><span class="short-title">{{ item.short }}</span>
         </a>
       </nav>
       <div class="tools">
@@ -173,6 +175,7 @@ onUnmounted(() => {
     </a>
     <Security v-if="active.id==='security' && user.role==='admin'" :key="user.id" :summary="security"
       :unavailable="securityIssue" @refresh="checkSecurity"/>
+    <Releases v-else-if="active.id==='releases'" :key="user.id + user.role" :user="user"/>
     <Alerts v-else-if="active.id==='alerts'" :key="user.id + user.role" :user="user"/>
     <Account v-else-if="active.id==='account'" :key="user.id + user.role" :user="user" @signed-out="signedOut"/>
     <Assets v-else-if="active.id==='assets'" :key="user.id + user.role" :admin="user.role==='admin'"/>

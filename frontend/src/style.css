@@ -268,18 +268,33 @@ article a { margin: 24px 0 0 auto }
   nav { justify-content:space-between; gap:2px }
   nav a { font-size:clamp(12px,3.35vw,14px); white-space:nowrap }
 }
-/* Keep the six destinations on one line at compact widths. */
+/* Compact primary navigation */
 @media(min-width:801px) {
-  nav { gap:clamp(14px,2vw,30px); margin-left:clamp(20px,3vw,42px) }
   nav a { white-space:nowrap }
-}
-@media(min-width:801px) and (max-width:1050px) {
-  nav a svg { display:none }
-  nav a { font-size:14px }
 }
 @media(max-width:680px) {
   nav a svg { display:none }
   nav a { font-size:clamp(12px,3.2vw,14px); flex:none }
   nav { justify-content:space-between; gap:6px; overflow-x:auto; scrollbar-width:none }
   nav a[aria-current]::after { bottom:0 }
+}
+@media(min-width:801px) {
+  .bar nav, .bar:has(.security-link) nav { gap:clamp(10px,1.35vw,20px); margin-left:clamp(14px,2vw,32px) }
+  .bar nav a { font-size:14px; gap:6px }
+  .tools .docs-link span,.tools .docs-link svg:last-child { display:none }
+}
+@media(min-width:801px) and (max-width:1150px) {
+  .bar nav a svg { display:none }
+  .bar .tools { gap:7px }
+}
+@media(min-width:801px) and (max-width:900px) {
+  .bar .docs-link { display:none }
+  .bar nav a { font-size:13px }
+}
+nav .short-title { display:none }
+@media(max-width:500px) {
+  .bar nav { gap:6px; justify-content:space-between }
+  .bar nav a { font-size:14px; padding:0 2px }
+  .bar nav a span { display:none }
+  .bar nav a .short-title { display:inline }
 }

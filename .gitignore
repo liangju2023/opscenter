@@ -30,3 +30,6 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Machine-local release manifests
+/deploy/targets/
