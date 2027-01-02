@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { request, type User } from '../api/accounts'
 import { environments, states, stamp, type Dashboard, type Details, type Target, type Env } from '../api/releases'
 import Icon from '../components/Icon.vue'
+import BuildPanel from '../components/BuildPanel.vue'
 import '../releases.css'
 
 const props = defineProps<{user:User}>()
@@ -127,7 +128,7 @@ function submit() {
 function review(action:'approve'|'reject'|'cancel') {
   const item=detail.value
   if (!item) return
-  if (action==='approve' && !window.confirm('确认批准 '+item.name+' 在'+environments[item.environment]+'环境'+(item.rollback?'回滚至':'发布')+item.version+'？运行中的执行器将自动接单。')) return
+  if (action==='approve' && !window.confirm('确认批准 '+item.name+' 在'+environments[item.environment]+'环境（'+(item.docker_context || '本机')+'）'+(item.rollback?'回滚至':'发布')+item.version+'？运行中的执行器将自动接单。')) return
   if (action==='cancel' && !window.confirm('确认取消这张发版单？')) return
   run(async()=>{
     detail.value=await request<Details>('releases/'+item.id+'/review',{action,note:note.value.trim()})
@@ -142,7 +143,8 @@ function refresh(force=false) {
   if (polling && ['pending','approved','running','blocked'].includes(polling.status)) {
     inspect(polling.id,true)
   } else if (dialog.value?.open) return
-  if (!loading.value && (force || ++ticks%5===0 || polling)) load(data.value?.page)
+  const building=data.value?.builds[0]?.status
+  if (!loading.value && (force || ++ticks%5===0 || polling || building==='running' || building==='queued')) load(data.value?.page)
 }
 function visible() { refresh(true) }
 onMounted(()=>{
@@ -169,11 +171,11 @@ onUnmounted(()=>{
     <section v-if="data && !app" class="panel release-start">
       <div class="intro-package"><Icon name="package" :size="38"/></div>
       <h2>接入第一个应用</h2>
-      <p>{{ admin?'从 Git 仓库和已构建的镜像开始，在独立的 Compose 环境中发布。':'管理员登记应用后，可在这里查看版本和发布记录。' }}</p>
+      <p>{{ admin?'绑定 Git 分支自动构建，或导入已有镜像，审批后发布到本机或远程环境。':'管理员登记应用后，可在这里查看版本和发布记录。' }}</p>
       <button v-if="admin" class="text-action" @click="open('create')">登记第一个应用 <Icon name="arrow" :size="16"/></button>
       <div class="release-steps">
-        <div><Icon name="branch"/><strong>关联仓库</strong><small>记录来源和提交号</small></div>
-        <div><Icon name="layers"/><strong>接入环境</strong><small>绑定配置与本地镜像</small></div>
+        <div><Icon name="branch"/><strong>关联仓库</strong><small>从指定分支构建版本</small></div>
+        <div><Icon name="layers"/><strong>接入环境</strong><small>选择本机或远程主机</small></div>
         <div><Icon name="shield"/><strong>审批发布</strong><small>核对版本并检查健康状态</small></div>
         <div><Icon name="history"/><strong>版本回滚</strong><small>恢复上次成功的镜像</small></div>
       </div>
@@ -190,6 +192,8 @@ onUnmounted(()=>{
         <div class="app-counts"><strong>{{ data.artifacts.length }}</strong> 个版本 <span>·</span> <strong>{{ data.targets.length }}</strong> 个环境</div>
         <button v-if="admin" class="secondary" @click="setup('test')"><Icon name="rules" :size="16"/>接入指南</button>
       </section>
+      <BuildPanel :key="app.id" :app="app" :admin="admin" :source="data.source" :builds="data.builds"
+                  @setup="setup('test')" @refresh="load(data?.page)"/>
       <div class="release-grid">
         <section v-for="(label,env) in environments" :key="env" class="panel release-env">
           <div class="env-title"><h2>{{ label }}环境</h2>
@@ -198,7 +202,8 @@ onUnmounted(()=>{
             </button>
             <span v-else class="badge" :class="{ok:envTarget(env)?.current_id}">{{ envTarget(env)?.current_id?'上次成功':envTarget(env)?'已接入':'未接入' }}</span>
           </div>
-          <strong>{{ envTarget(env)?.version || '—' }}</strong>
+          <small class="destination"><Icon name="server" :size="13"/>{{ envTarget(env) ? envTarget(env)?.docker_context || '本机' : '未指定主机' }}</small>
+          <strong :title="envTarget(env)?.version || ''" :class="{long:(envTarget(env)?.version?.length || 0)>13}">{{ envTarget(env)?.version || '—' }}</strong>
           <small>{{ envTarget(env)?.git_sha?.slice(0,12) || (envTarget(env)?'尚未成功发布':'等待绑定 Compose 配置') }}</small>
           <div class="release-controls" v-if="admin">
             <button v-if="!envTarget(env) || !data.artifacts.some(a=>a.id!==envTarget(env)?.artifact_id)" class="text-action" @click="setup(env)">{{ envTarget(env)?'导入镜像':'接入环境' }} <Icon name="right" :size="14"/></button>
@@ -254,20 +259,25 @@ onUnmounted(()=>{
       <label class="field">{{ app.name }} · 目标环境
         <select v-model="setupEnv"><option v-for="(name,key) in environments" :key="key" :value="key">{{ name }}环境</option></select>
       </label>
-      <strong>1　准备独立的 Compose 配置</strong>
+      <strong>1　从 Git 构建或导入本地镜像</strong>
+      <p>在宿主机指定可信仓库路径和分支，确保 origin 与登记地址一致，根目录有 Dockerfile。下面的执行器会每 30 秒检查新提交，构建成功后仍需申请发布。去掉 --auto 可改为手动申请构建。</p>
+      <pre>python3 scripts/release.py source {{ app.slug }} /path/to/repo --branch main --auto
+python3 scripts/release.py watch-builds</pre>
+      <p>已有镜像可直接导入。OCI 标签 org.opencontainers.image.source 和 org.opencontainers.image.revision 应分别为仓库地址和完整提交号。</p>
+      <pre>python3 scripts/release.py import {{ app.slug }} v1.0.0 your-image:tag</pre>
+      <strong>2　准备独立的 Compose 配置</strong>
       <p>在运维中心宿主机的项目根目录运行。修改示例的端口和健康检查，保留 app 服务及镜像变量。</p>
       <pre>mkdir -p deploy/targets/{{ app.slug }}
 cp -n deploy/releases/target.example.yaml deploy/targets/{{ app.slug }}/{{ setupEnv }}.yaml</pre>
-      <strong>2　绑定环境并导入已构建的本地镜像</strong>
-      <p>替换示例版本和镜像名。镜像的 org.opencontainers.image.source 需对应登记仓库，org.opencontainers.image.revision 需为完整 Git 提交号。</p>
-      <pre>python3 scripts/release.py bind {{ app.slug }} {{ setupEnv }}
-python3 scripts/release.py import {{ app.slug }} v1.0.0 your-image:tag</pre>
+      <p>在运维中心宿主机绑定环境。默认部署到本机。远程部署时，在命令末尾加上 --context 和已配置的 SSH Docker Context 名称。</p>
+      <pre>python3 scripts/release.py bind {{ app.slug }} {{ setupEnv }}{{ envTarget(setupEnv)?.docker_context ? ' --context '+envTarget(setupEnv)?.docker_context : '' }}</pre>
       <strong>3　提交发版单，审批后执行</strong>
       <p>刷新页面后选择版本并申请发布。审批通过后，按详情中的命令执行。若要自动处理所有已批准的发版单，可在宿主机前台运行以下命令。</p>
       <pre>python3 scripts/release.py watch</pre>
     </div>
     <form v-else-if="(mode==='submit'||mode==='rollback') && target && app" @submit.prevent="submit">
       <strong>{{ app.name }} · {{ environments[target.environment] }}环境</strong>
+      <p>部署目标　{{ target.docker_context || '本机' }}</p>
       <p>当前版本　{{ target.version || '尚未发布' }}</p>
       <label v-if="mode==='submit'" class="field">目标版本
         <select v-model="artifactId" required>
@@ -288,6 +298,7 @@ python3 scripts/release.py import {{ app.slug }} v1.0.0 your-image:tag</pre>
       </div>
       <div class="release-change">{{ detail.rollback?'回滚':'发布' }}　{{ detail.previous_version || '首次发布' }} → {{ detail.version }}</div>
       <dl>
+        <dt>部署目标</dt><dd>{{ detail.docker_context || '本机' }}</dd>
         <dt>申请人</dt><dd>{{ detail.requester }}</dd>
         <dt>审批人</dt><dd>{{ detail.reviewer || '—' }}</dd>
         <dt>变更说明</dt><dd>{{ detail.note }}</dd>

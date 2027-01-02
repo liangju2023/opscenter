@@ -5,6 +5,7 @@ import sys
 from pydantic import Field
 
 from app.db.connection import connect
+from app.services import builds
 from app.services.releases import Application, Environment, Fields, OPEN, log
 
 
@@ -13,6 +14,7 @@ class AppKey(Fields):
 
 
 class Bind(AppKey):
+    docker_context: str = Field(default="", pattern=r"^([a-zA-Z0-9][a-zA-Z0-9_.-]{0,63})?$")
     environment: Environment
     config_hash: str = Field(pattern="^[a-f0-9]{64}$")
 
@@ -36,10 +38,11 @@ def register(db, command, data):
                                 (prior["id"], list(OPEN))).fetchone():
             raise ValueError("此环境有未完成的发版单，不能修改配置")
         return db.execute("""
-            INSERT INTO release_targets(app_id,environment,config_hash) VALUES (%s,%s,%s)
-            ON CONFLICT(app_id,environment) DO UPDATE SET config_hash=excluded.config_hash,updated_at=now()
+            INSERT INTO release_targets(app_id,environment,config_hash,docker_context) VALUES (%s,%s,%s,%s)
+            ON CONFLICT(app_id,environment) DO UPDATE SET config_hash=excluded.config_hash,
+            docker_context=excluded.docker_context,updated_at=now()
             RETURNING id
-        """, (app["id"], item.environment, item.config_hash)).fetchone()
+        """, (app["id"], item.environment, item.config_hash, item.docker_context)).fetchone()
     if Application.repo(item.repository) != app["repository"]:
         raise ValueError("镜像来源与应用仓库不一致")
     result = db.execute("""
@@ -54,6 +57,16 @@ def register(db, command, data):
 def dispatch(db, command, data):
     if command in ("bind", "import"):
         return register(db, command, data)
+    if command == "source":
+        return builds.configure(db, data)
+    if command == "sources":
+        return builds.sources(db, data.get("slug"))
+    if command == "build-start":
+        return builds.start(db, data)
+    if command == "build-fail":
+        return builds.fail(db, int(data["id"]), data["message"])
+    if command == "build-complete":
+        return builds.complete(db, int(data["id"]), Artifact.model_validate(data["artifact"]))
     if command == "next":
         return db.execute("SELECT id FROM releases WHERE status='approved' ORDER BY id LIMIT 1").fetchone()
     rid = int(data["id"])
@@ -61,7 +74,7 @@ def dispatch(db, command, data):
         # Serialize the final permissions check with account role changes.
         db.execute("SELECT pg_advisory_xact_lock(6282049)")
     job = db.execute("""
-        SELECT r.*,t.current_id,t.config_hash AS active_hash FROM release_overview r
+        SELECT r.*,t.current_id,t.config_hash AS active_hash,t.docker_context AS active_context FROM release_overview r
         JOIN release_targets t ON t.id=r.target_id WHERE r.id=%s
     """, (rid,)).fetchone()
     if not job:
@@ -80,13 +93,14 @@ def dispatch(db, command, data):
                 db.execute("UPDATE releases SET status='cancelled',updated_at=now() WHERE id=%s", (rid,))
                 log(db, rid, "申请人或审批人权限已失效，自动取消申请")
                 return {"cancelled": True}
-            if job["current_id"] != job["previous_id"] or job["active_hash"] != job["config_hash"]:
+            if (job["current_id"] != job["previous_id"] or job["active_hash"] != job["config_hash"]
+                    or job["active_context"] != job["docker_context"]):
                 raise ValueError("环境已变化，请重新审批")
             db.execute("UPDATE releases SET status='running',updated_at=now() WHERE id=%s", (rid,))
             log(db, rid, "执行器已接单，开始核对配置与镜像")
         elif status not in ("running", "blocked"):
             raise ValueError("仅可核对执行中或需要人工检查的发版单")
-        return {k: job[k] for k in ("slug", "environment", "config_hash", "repository", "git_sha",
+        return {k: job[k] for k in ("slug", "environment", "config_hash", "docker_context", "repository", "git_sha",
                                      "image_id", "previous_image", "previous_sha")}
     if status != "running" and not (command == "reconcile" and status == "blocked"):
         raise ValueError("发版单状态已变化")

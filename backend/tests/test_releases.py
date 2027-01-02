@@ -9,6 +9,7 @@ from app.core.security import COOKIE
 from app.db.connection import transaction
 from app.main import app
 from app.release_cli import Artifact, dispatch
+from app.services.builds import Source, enqueue, start
 from app.services.releases import Application, Decision, Submission, check_submission, decision
 
 
@@ -77,6 +78,44 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(any("SET status='running'" in q for q in statements))
 
 
+class BuildTests(unittest.TestCase):
+    def test_source_rejects_invalid_refs_and_extra_fields(self):
+        source = dict(slug="order-api", branch="main", directory="/srv/order", auto_build=False,
+                      local_only=False, repository=APPLICATION["repository"])
+        Source(**source)
+        for bad in ("-o", "a..b", "main:refs/main", "feature/.bad", "foo.lock", "foo//bar", "x~1"):
+            with self.assertRaises(ValidationError):
+                Source(**{**source, "branch": bad})
+        with self.assertRaises(ValidationError):
+            Source(**source, command="extra")
+
+    def test_queue_rejects_uncertain_or_busy_source(self):
+        for replies in ([None], [{"revision": 2}], [{"revision": 1}, {"id": 5}]):
+            db = MagicMock()
+            db.execute.return_value.fetchone.side_effect = replies
+            with self.assertRaises(HTTPException) as err:
+                enqueue(db, 1, 1, 4)
+            self.assertEqual(err.exception.status_code, 409)
+
+    def test_cancelled_or_stale_queue_item_cannot_run(self):
+        db = MagicMock()
+        data = dict(app_id=1, revision=1, queued_id=2, git_sha="a" * 40)
+        db.execute.return_value.fetchone.side_effect = [{"revision": 1}, None]
+        self.assertIn("skip", start(db, data))
+        db.execute.return_value.fetchone.side_effect = [{"revision": 2}]
+        with self.assertRaises(ValueError):
+            start(db, data)
+
+    def test_demoted_requester_is_cancelled_before_build(self):
+        db = MagicMock()
+        db.execute.return_value.fetchone.side_effect = [
+            {"revision": 1}, {"status": "queued", "id": 2, "requester_id": 5}, None,
+        ]
+        result = start(db, dict(app_id=1, revision=1, queued_id=2, git_sha="a" * 40))
+        self.assertIn("权限", result["skip"])
+        self.assertIn("cancelled", db.execute.call_args.args[0])
+
+
 class ReleaseApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_read_requires_session_and_writes_require_admin_and_header(self):
         db = MagicMock()
@@ -92,6 +131,8 @@ class ReleaseApiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await client.get("releases")).status_code, 200)
                 headers = {} if role == "admin" else {"X-OpsCenter": "1"}
                 for path, body in [("releases/apps", APPLICATION), ("releases", PROPOSAL),
-                                   ("releases/1/review", {"action": "approve"})]:
+                                   ("releases/1/review", {"action": "approve"}),
+                                   ("releases/apps/1/builds", {"revision": 1}),
+                                   ("releases/builds/1/cancel", {})]:
                     result = await client.post(path, json=body, headers=headers)
                     self.assertEqual(result.status_code, 403)

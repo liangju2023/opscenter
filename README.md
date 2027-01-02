@@ -110,11 +110,11 @@ sh scripts/monitor.sh status 1
 
 登录后打开[发版中心](http://127.0.0.1:8080/#releases)。所有成员可查看应用、版本、发版单和步骤日志。管理员负责登记、申请、审批和取消。开发、测试环境允许申请人自己审批，预发、生产环境需要另一名管理员审批，回滚遵循同样的规则。发版前会再次核查两人的权限。每个应用的每个环境同时只允许一张未完成的单据。
 
-首版支持同一台 macOS 或 Linux 宿主机上的单实例、无状态 Docker Compose 服务。切换容器会有短暂中断。每个环境使用独立项目名 `ocrel-应用标识-环境`，请预留独立的端口与项目名。宿主机使用 Python 3.9+ 和支持 `up --wait` 的 Docker Compose。执行器需要本机 Docker 权限，网页及 API 容器没有挂载 Docker 套接字。
+支持在 macOS 或 Linux 宿主机上运行执行器，部署本机或远程服务器上的单实例、无状态 Docker Compose 服务。切换容器会有短暂中断。每个环境使用独立项目名 `ocrel-应用标识-环境`，请预留独立的端口与项目名。宿主机使用 Python 3.9+ 和支持 `up --wait` 的 Docker Compose。执行器需要本机 Docker 权限，网页及 API 容器没有挂载 Docker 套接字。
 
-### 接入一个应用
+### 用已有镜像接入本机应用
 
-1. 在页面登记应用，例如标识 `order-api` 和不含账号、密码或令牌的 HTTPS Git 仓库地址。标识和仓库固定。平台不拉取代码，使用受信任构建流程生成的本地镜像。
+1. 在页面登记应用，例如标识 `order-api` 和不含账号、密码或令牌的 HTTPS Git 仓库地址。标识和仓库固定。可直接登记本地镜像，也可按下方说明启用 Git 自动构建。
 2. 在应用源码的干净工作区构建镜像。将下方地址换为登记的仓库。也可以由 CI 写入这两个 OCI 标签并事先将镜像拉取到部署主机。标签是构建方声明的信息，平台仅校对仓库、完整提交号和镜像 ID。
 
 ```sh
@@ -143,11 +143,42 @@ python3 scripts/release.py import order-api v1.0.0 order-api:v1.0.0
 python3 scripts/release.py deploy 42
 ```
 
-如需连续处理所有已审批的发版单，单独在前台运行 `python3 scripts/release.py watch`，默认不开启。使用同一工作目录时仅允许一个执行器运行。请等当前部署完成后再退出。发版详情每 2 秒刷新进行中的操作，展示步骤和结果。安全中心可按“应用发版”查询审计记录。避免将凭据填入发布说明和审批意见。
+如需连续处理所有已审批的发版单，单独在前台运行 `python3 scripts/release.py watch`，默认不开启。使用同一工作目录时只允许一个发版执行器运行。请等当前部署完成后再退出。发版详情每 2 秒刷新进行中的操作，展示步骤和结果。安全中心可按“应用发版”查询审计记录。避免将凭据填入发布说明和审批意见。
+
+### 从 Git 自动构建
+
+先在页面登记应用。在部署运维中心的宿主机上准备一个可信的独立 Git 工作区，`origin` 使用与登记仓库一致、不含凭据的 HTTPS 地址。私有仓库在宿主机配置只读凭据。仅绑定受信任的分支，提交者可以修改 Dockerfile，构建过程会执行其中的指令。当前支持仓库根目录的 Dockerfile，构建上下文由 `git archive` 生成，未提交文件、子模块内容和 Git 历史不会进入构建。
+
+在运维中心根目录运行以下命令，将示例路径换成实际路径。
+
+```sh
+python3 scripts/release.py source order-api /srv/git/order-api --branch main --auto
+python3 scripts/release.py watch-builds
+```
+
+- `watch-builds` 在前台运行，每轮处理完构建队列后等待 30 秒。启用 `--auto` 时，首次检查及分支最新提交变化后会自动构建。执行器把指定分支取到 `refs/opscenter/` 下的独立引用，锁定完整提交号后构建，无需切换当前工作区。网络受限时可加 `--local` 只读本地已提交的分支。
+- 若只需要手动申请，重新绑定时省略 `--auto`。管理员点击“发起构建”后，执行器处理排队任务。可以取消排队中的手动任务。每个应用同时只允许一个任务。页面显示最近 10 次构建和上次检查时间，详细 Docker 输出留在执行器终端。
+- 没有常驻执行器时，运行 `python3 scripts/release.py build order-api` 可处理一次排队任务，或检查并构建新提交。同一提交自动构建失败后可在页面手动重试。构建异常中断后，先确认执行器已经退出，再用 `python3 scripts/release.py fail-build 12` 结束对应的构建任务，12 替换为构建编号。
+- 构建成功后自动登记版本、镜像 ID 和 Git 提交号。相同镜像复用已登记版本。构建不会触发发布，仍需单独申请、审批和执行。构建与发版各有独立的进程锁，可以同时运行。
+
+### 通过 SSH 部署到其他服务器
+
+在宿主机准备专用的 SSH 账号和 Docker Context。先通过可信渠道核对并保存主机公钥，配置非交互式密钥认证，确保该账号能访问目标 Docker。私钥和主机公钥记录由宿主机的 SSH 客户端管理，与资产中心的终端密钥分开。示例中的 `deploy@server.example.com` 和 `order-test` 需要替换为真实账号、主机与连接名称。
+
+```sh
+docker context create order-test --docker host=ssh://deploy@server.example.com
+docker --context order-test info
+python3 scripts/release.py bind order-api test --context order-test
+```
+
+- 每个环境绑定一个目标。省略 `--context` 时使用运行运维中心的本机 Docker。远程绑定时会把连接名称、SSH 地址和目标 Docker 的身份纳入配置摘要。审批前请在详情中确认部署目标。变更连接或重装目标 Docker 后，需要重新绑定并申请。
+- Compose 配置由执行器本地读取。使用远程部署时，配置里的端口属于目标服务器，挂载路径也必须在目标机上可用。推荐无状态服务使用独立端口并避免宿主机目录挂载。
+- 发布前会检查远端平台。若运维中心在 Apple Silicon 上运行且目标为 x86_64 Linux，请先在 CI 构建匹配目标架构的单平台镜像，导入本机后再登记。远端缺少候选镜像时，执行器按镜像 ID 将 `docker image save` 的输出经 SSH 传给远端 `docker image load`，随后复核镜像和提交号。远端已有该镜像时跳过传输。请保留可用于回滚的历史镜像。
+- 迁移平台时，应在新宿主机恢复 Git 工作区和只读凭据、SSH 配置及 Docker Context。若路径或连接变动，先完成在途任务，再按新路径执行 `source` 和 `bind`。新宿主机上的执行器默认不会自行启动。
 
 ### 失败恢复与换机
 
-- 已登记的版本号和镜像 ID 不能覆盖。部署前会核对配置摘要、实际容器和镜像标签。执行器按镜像 ID 切换，不自动构建或拉取。保留历史镜像，确保回滚时可用。
+- 已登记的版本号和镜像 ID 不能覆盖。部署前会核对配置摘要、实际容器和镜像标签。发版执行器按镜像 ID 切换，不从外部仓库拉取镜像。保留历史镜像，确保回滚时可用。
 - 新容器需要通过 Compose 健康检查，最长等待 45 秒。首次发布失败时尝试清理本次失败容器。已有成功版本时尝试恢复上次镜像并重新检查。页面上的“回滚”会申请恢复上一次成功的镜像，继续使用当前绑定的配置。数据库、文件和外部状态需另行备份和恢复。
 - 如果状态为“待核查”或执行器意外中断，先确认没有其他执行器正在工作，再检查目标容器与配置。执行 `python3 scripts/release.py reconcile 42` 可据实际状态补记结果。该命令不启动或替换容器。无法确认结果时保持阻塞，需人工修复。
 - 换机前暂停发版并等待所有在途任务结束。除平台数据库和密钥外，单独迁移 `deploy/targets/`、各应用所需的环境文件和镜像，可通过 `docker image save` 与 `docker image load` 保持镜像 ID。先按原项目名、服务名和镜像 ID 恢复已部署的应用并核对健康状态，再按需重新绑定配置，最后启用执行器。若目标 CPU 架构不兼容，需提前准备对应镜像，并按新环境接入。
@@ -243,9 +274,11 @@ docker compose down
 | `GET /api/v1/alerts/{id}` | 查看告警详情和操作时间线 |
 | `PUT /api/v1/alerts/rules` | 管理员提交当前 version 及新阈值 |
 | `POST /api/v1/alerts/{id}/actions` | 管理员提交 version、action（claim、note 或 close）和处理说明 note |
-| `GET /api/v1/releases` | 应用、部署环境、版本和发版记录，支持 app_id、environment 和 page |
+| `GET /api/v1/releases` | 应用、构建状态、部署环境、版本和发版记录，支持 app_id、environment 和 page |
 | `GET /api/v1/releases/{id}` | 申请、审批、版本信息与部署日志 |
 | `POST /api/v1/releases/apps` | 管理员登记应用与 Git 仓库 |
+| `POST /api/v1/releases/apps/{app_id}/builds` | 管理员提交构建源 revision，排队构建指定分支 |
+| `POST /api/v1/releases/builds/{build_id}/cancel` | 管理员取消排队中的构建 |
 | `POST /api/v1/releases` | 管理员申请发布或回滚 |
 | `POST /api/v1/releases/{id}/review` | 管理员批准、驳回或取消发版单 |
 | `POST /api/v1/ai/analyze` | 预留接口，固定返回 503 和 `AI_DISABLED`，不会发送数据或执行操作 |
